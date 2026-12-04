@@ -17,7 +17,7 @@ public sealed class ListenerRegistry : IListenerDirectory
 
     public IReadOnlyList<ListenerSnapshot> Listeners => _ordered;
 
-    public IReadOnlyList<ListenerDefinition> Definitions => [.. _ordered.Select(snapshot => snapshot.Definition)];
+    public IReadOnlyList<ListenerDefinition> GetDefinitions() => [.. _ordered.Select(snapshot => snapshot.Definition)];
 
     public ListenerSnapshot? Find(string listenerId)
     {

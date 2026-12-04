@@ -12,7 +12,7 @@ public sealed class ListenerRefreshService(
 {
     internal async Task RefreshAllAsync(CancellationToken cancellationToken)
     {
-        foreach (var definition in registry.Definitions)
+        foreach (var definition in registry.GetDefinitions())
         {
             registry.Update(await RefreshAsync(definition, cancellationToken));
         }

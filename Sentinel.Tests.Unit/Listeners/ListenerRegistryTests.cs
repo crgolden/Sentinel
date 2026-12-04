@@ -99,14 +99,14 @@ public sealed class ListenerRegistryTests
     }
 
     [Fact]
-    public void Definitions_ReturnsEveryConfiguredDefinition()
+    public void GetDefinitions_ReturnsEveryConfiguredDefinition()
     {
         // Arrange
         var definition = ListenerFixtures.Definition();
         var registry = new ListenerRegistry([definition]);
 
         // Act
-        var definitions = registry.Definitions;
+        var definitions = registry.GetDefinitions();
 
         // Assert
         Assert.Equal([definition], definitions);
