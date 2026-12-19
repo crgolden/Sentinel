@@ -5,7 +5,6 @@
     <Nullable>enable</Nullable>
     <RootNamespace>Sentinel</RootNamespace>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
-    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <UserSecretsId>aspnet-Sentinel-6b0f3c2e-4d7a-4e19-9a52-8c1f0d3e7b64</UserSecretsId>
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
     <Version>1.0.0.0</Version>

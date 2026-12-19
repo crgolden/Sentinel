@@ -6,7 +6,6 @@
     <Nullable>enable</Nullable>
     <RootNamespace>Sentinel.Tests.Unit</RootNamespace>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
-    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <OutputType>Exe</OutputType>
     <TestingPlatformDotnetTestSupport>true</TestingPlatformDotnetTestSupport>
     <NoWarn>$(NoWarn);MEAI001;MAAI001</NoWarn>
