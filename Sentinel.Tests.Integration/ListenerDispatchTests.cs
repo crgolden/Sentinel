@@ -56,7 +56,7 @@ public sealed class ListenerDispatchTests(SentinelWebApplicationFactory factory)
     public async Task Message_RequiringApproval_WaitsAndRecordsAPendingApproval()
     {
         var conversation = await ConversationAsync();
-        var tool = Generated.LowercaseToken(8);
+        var tool = Generated.NewLettersOnlyToken();
         using var waiter = factory.Wait(conversation);
 
         await Queue.EnqueueAsync(DispatchCommand.Message(conversation, $"{IntegrationConstants.ApprovalPrefix} {tool}"), TestContext.Current.CancellationToken);
@@ -74,7 +74,7 @@ public sealed class ListenerDispatchTests(SentinelWebApplicationFactory factory)
     public async Task Decide_PendingListenerApproval_ResumesTheTaskAndAuditsTheDecision(bool approved, string reply, AuditAction action)
     {
         var conversation = await ConversationAsync();
-        var tool = Generated.LowercaseToken(8);
+        var tool = Generated.NewLettersOnlyToken();
         using (var requestWaiter = factory.Wait(conversation))
         {
             await Queue.EnqueueAsync(DispatchCommand.Message(conversation, $"{IntegrationConstants.ApprovalPrefix} {tool}"), TestContext.Current.CancellationToken);
@@ -103,7 +103,7 @@ public sealed class ListenerDispatchTests(SentinelWebApplicationFactory factory)
         var conversation = await ConversationAsync();
         using (var requestWaiter = factory.Wait(conversation))
         {
-            await Queue.EnqueueAsync(DispatchCommand.Message(conversation, $"{IntegrationConstants.ApprovalPrefix} {Generated.LowercaseToken(8)}"), TestContext.Current.CancellationToken);
+            await Queue.EnqueueAsync(DispatchCommand.Message(conversation, $"{IntegrationConstants.ApprovalPrefix} {Generated.NewLettersOnlyToken()}"), TestContext.Current.CancellationToken);
             await requestWaiter.Settled;
         }
 

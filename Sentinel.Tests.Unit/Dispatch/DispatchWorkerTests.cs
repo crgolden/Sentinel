@@ -10,8 +10,10 @@ using Sentinel.Tests.Unit.TestSupport;
 [Trait("Category", "Unit")]
 public sealed class DispatchWorkerTests : IDisposable
 {
+    private const int SequentialRuns = 1;
+
     private readonly TelemetryHarness _telemetry = new();
-    private readonly DispatchQueue _queue = new(Options.Create(new DispatchOptions(Generated.NewCount(), 1, Generated.NewCount())));
+    private readonly DispatchQueue _queue = new(Options.Create(new DispatchOptions(Generated.NewCount(), SequentialRuns, Generated.NewCount())));
     private readonly Mock<IListenerRunner> _listenerRunner = new(MockBehavior.Strict);
     private readonly Mock<IOrchestratorRunner> _orchestratorRunner = new(MockBehavior.Strict);
     private readonly Mock<IConversationStore> _store = Journals.AcceptingStore();
@@ -24,14 +26,14 @@ public sealed class DispatchWorkerTests : IDisposable
             _orchestratorRunner.Object,
             _store.Object,
             Journals.Create(_store, new ConversationEventHub(), new FakeTimeProvider()),
-            Options.Create(new DispatchOptions(Generated.NewCount(), 1, Generated.NewCount())),
+            Options.Create(new DispatchOptions(Generated.NewCount(), SequentialRuns, Generated.NewCount())),
             _telemetry.Telemetry);
 
     [Fact]
     public async Task ExecuteAsync_ListenerCommand_RunsTheListenerRunner()
     {
         // Arrange
-        var command = DispatchCommand.Message(new ConversationKey(Generated.NewUserId(), Generated.LowercaseToken(8)), Generated.NewMessageText());
+        var command = DispatchCommand.Message(new ConversationKey(Generated.NewUserId(), Generated.NewLettersOnlyToken()), Generated.NewMessageText());
         var ran = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         _store.Setup(store => store.GetActiveRunsAsync()).ReturnsAsync([]);
         _listenerRunner.Setup(runner => runner.RunAsync(command, It.IsAny<CancellationToken>()))
@@ -74,7 +76,7 @@ public sealed class DispatchWorkerTests : IDisposable
     {
         // Arrange
         using var capture = _telemetry.Capture(Telemetry.Metrics.DispatchFailureCounterName);
-        var conversation = new ConversationKey(Generated.NewUserId(), Generated.LowercaseToken(8));
+        var conversation = new ConversationKey(Generated.NewUserId(), Generated.NewLettersOnlyToken());
         var command = DispatchCommand.Message(conversation, Generated.NewMessageText());
         var appended = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         _store.Setup(store => store.GetActiveRunsAsync()).ReturnsAsync([]);
@@ -97,7 +99,7 @@ public sealed class DispatchWorkerTests : IDisposable
     public async Task RecoverAsync_ListenerRunWithAContinuationToken_IsQueuedToResume()
     {
         // Arrange
-        var conversation = new ConversationKey(Generated.NewUserId(), Generated.LowercaseToken(8));
+        var conversation = new ConversationKey(Generated.NewUserId(), Generated.NewLettersOnlyToken());
         var continuationToken = Guid.NewGuid().ToByteArray();
         _store.Setup(store => store.GetActiveRunsAsync()).ReturnsAsync([conversation]);
         _store.Setup(store => store.GetRunAsync(conversation)).ReturnsAsync(Run(continuationToken));
@@ -136,7 +138,7 @@ public sealed class DispatchWorkerTests : IDisposable
         var runId = Guid.NewGuid();
         var startedAt = Generated.NewUtcTimestamp();
         var updatedAt = Generated.NewUtcTimestamp();
-        var taskId = Generated.LowercaseToken(10);
+        var taskId = Generated.NewLettersOnlyToken();
         return new RunRecord(runId, RunState.Running, startedAt, updatedAt, taskId, continuationToken);
     }
 }

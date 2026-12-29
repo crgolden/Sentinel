@@ -1,5 +1,6 @@
 namespace Sentinel.Tests.Unit;
 
+using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 
 [Trait("Category", "Unit")]
@@ -10,7 +11,7 @@ public sealed class AuthorizationPoliciesTests
     {
         // Arrange
         var operatorId = Generated.NewUserId();
-        var principal = Principal(new Claim(AuthorizationPolicies.SubjectClaimType, operatorId.ToString()));
+        var principal = Principal(new Claim(JwtRegisteredClaimNames.Sub, operatorId.ToString()));
 
         // Act
         var actual = AuthorizationPolicies.OperatorId(principal);
@@ -23,7 +24,7 @@ public sealed class AuthorizationPoliciesTests
     public void OperatorId_NonGuidSubject_ReturnsNull()
     {
         // Arrange
-        var principal = Principal(new Claim(AuthorizationPolicies.SubjectClaimType, Generated.LowercaseToken(10)));
+        var principal = Principal(new Claim(JwtRegisteredClaimNames.Sub, Generated.NewLettersOnlyToken()));
 
         // Act
         var actual = AuthorizationPolicies.OperatorId(principal);
@@ -37,7 +38,7 @@ public sealed class AuthorizationPoliciesTests
     {
         // Arrange
         var principal = Principal(
-            new Claim(AuthorizationPolicies.SubjectClaimType, Generated.NewUserId().ToString()),
+            new Claim(JwtRegisteredClaimNames.Sub, Generated.NewUserId().ToString()),
             new Claim(AuthorizationPolicies.RoleClaimType, AuthorizationPolicies.OperatorRole));
 
         // Act
@@ -52,8 +53,8 @@ public sealed class AuthorizationPoliciesTests
     {
         // Arrange
         var principal = Principal(
-            new Claim(AuthorizationPolicies.SubjectClaimType, Generated.NewUserId().ToString()),
-            new Claim(AuthorizationPolicies.RoleClaimType, Generated.LowercaseToken(8)));
+            new Claim(JwtRegisteredClaimNames.Sub, Generated.NewUserId().ToString()),
+            new Claim(AuthorizationPolicies.RoleClaimType, Generated.NewLettersOnlyToken()));
 
         // Act
         var actual = AuthorizationPolicies.IsOperator(principal);
@@ -66,14 +67,14 @@ public sealed class AuthorizationPoliciesTests
     public void Constants_MatchTheIdentityRegistration()
     {
         // Arrange
-        string[] registration = ["sentinel.operator", "sentinel", "role", "sub"];
+        string[] registration = ["sentinel.operator", "sentinel", "role"];
 
         // Act
-        string[] constants = [AuthorizationPolicies.OperatorRole, AuthorizationPolicies.SentinelIdentityScope, AuthorizationPolicies.RoleClaimType, AuthorizationPolicies.SubjectClaimType];
+        string[] constants = [AuthorizationPolicies.OperatorRole, AuthorizationPolicies.SentinelIdentityScope, AuthorizationPolicies.RoleClaimType];
 
         // Assert
         Assert.Equal(registration, constants);
     }
 
-    private static ClaimsPrincipal Principal(params Claim[] claims) => new(new ClaimsIdentity(claims, Generated.LowercaseToken(6)));
+    private static ClaimsPrincipal Principal(params Claim[] claims) => new(new ClaimsIdentity(claims, Generated.NewLettersOnlyToken()));
 }

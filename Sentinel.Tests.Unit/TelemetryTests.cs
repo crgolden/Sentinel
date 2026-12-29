@@ -32,14 +32,14 @@ public sealed class TelemetryTests : IDisposable
     {
         // Arrange
         using var capture = _harness.Capture(Telemetry.Metrics.ListenerRefreshFailureCounterName);
-        var listenerId = Generated.LowercaseToken(8);
+        var listenerId = Generated.NewLettersOnlyToken();
 
         // Act
         _harness.Telemetry.ListenerRefreshFailed(listenerId, new TimeoutException());
 
         // Assert
         var measurement = Assert.Single(capture.Measurements);
-        Assert.Equal(1, measurement.Value);
+        Assert.Equal(Telemetry.Metrics.OccurrencesPerEvent, measurement.Value);
         Assert.Equal(listenerId, measurement.Tags[Telemetry.Metrics.ListenerTagName]);
         Assert.Equal(typeof(TimeoutException).FullName, measurement.Tags[Telemetry.Metrics.ExceptionTypeTagName]);
     }
@@ -49,7 +49,7 @@ public sealed class TelemetryTests : IDisposable
     {
         // Arrange
         using var capture = _harness.Capture(Telemetry.Metrics.FeedRefreshFailureCounterName);
-        var listenerId = Generated.LowercaseToken(8);
+        var listenerId = Generated.NewLettersOnlyToken();
 
         // Act
         _harness.Telemetry.FeedRefreshFailed(listenerId, new HttpRequestException());
@@ -65,7 +65,7 @@ public sealed class TelemetryTests : IDisposable
     {
         // Arrange
         using var capture = _harness.Capture(Telemetry.Metrics.DispatchFailureCounterName);
-        var targetId = Generated.LowercaseToken(8);
+        var targetId = Generated.NewLettersOnlyToken();
 
         // Act
         _harness.Telemetry.DispatchFailed(targetId, new InvalidOperationException());
@@ -95,7 +95,7 @@ public sealed class TelemetryTests : IDisposable
     {
         // Arrange
         using var listener = ListenToSentinel();
-        var name = Generated.LowercaseToken(8);
+        var name = Generated.NewLettersOnlyToken();
 
         // Act
         using var activity = _harness.Telemetry.StartActivity(name);
@@ -115,7 +115,7 @@ public sealed class TelemetryTests : IDisposable
         _harness.Telemetry.Dispose();
 
         // Act
-        using var activity = _harness.Telemetry.StartActivity(Generated.LowercaseToken(8));
+        using var activity = _harness.Telemetry.StartActivity(Generated.NewLettersOnlyToken());
 
         // Assert
         Assert.Null(activity);

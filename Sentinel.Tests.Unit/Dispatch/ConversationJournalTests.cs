@@ -12,7 +12,7 @@ public sealed class ConversationJournalTests
     private readonly FakeTimeProvider _timeProvider = new(Generated.NewUtcTimestamp());
     private readonly Mock<IConversationStore> _store = Journals.AcceptingStore();
     private readonly ConversationEventHub _hub = new();
-    private readonly ConversationKey _conversation = new(Generated.NewUserId(), Generated.LowercaseToken(8));
+    private readonly ConversationKey _conversation = new(Generated.NewUserId(), Generated.NewLettersOnlyToken());
     private readonly ConversationJournal _journal;
 
     public ConversationJournalTests() => _journal = Journals.Create(_store, _hub, _timeProvider);

@@ -20,7 +20,7 @@ public sealed class OrchestratorRunner(
     public async Task RunAsync(DispatchCommand command, CancellationToken cancellationToken)
     {
         var key = command.Conversation;
-        using var activity = telemetry.StartActivity("sentinel.orchestrator.turn");
+        using var activity = telemetry.StartActivity(Telemetry.Metrics.OrchestratorTurnActivityName);
         using var conversationLock = await locks.AcquireAsync(key, cancellationToken);
         var agent = agentFactory.Create();
         var session = await store.LoadSessionAsync(key) is { } serialized
@@ -59,9 +59,9 @@ public sealed class OrchestratorRunner(
         }
 
         await store.SaveSessionAsync(key, await agent.SerializeSessionAsync(session, SentinelJson.Options, cancellationToken));
-        if (text.Length > 0)
+        if (text.ToString() is [_, ..] reply)
         {
-            await journal.AppendAsync(key, TranscriptRole.Agent, TranscriptEntryKind.Message, text.ToString());
+            await journal.AppendAsync(key, TranscriptRole.Agent, TranscriptEntryKind.Message, reply);
         }
 
         foreach (var request in approvalRequests)

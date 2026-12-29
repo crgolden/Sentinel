@@ -22,6 +22,12 @@ public sealed class ListenerToolset(
 
     public const string MessageArgument = "message";
 
+    private const string ListenerIdDescription = "The id of the listener, from list_listeners.";
+
+    private const string ListenerMessageDescription = "The message for the listener.";
+
+    private const string MasterMessageDescription = "The message for the master session.";
+
     public IList<AITool> Create()
     {
         List<AITool> tools =
@@ -49,8 +55,8 @@ public sealed class ListenerToolset(
     ];
 
     public Task<ListenerToolResult> AskListenerAsync(
-        [Description("The id of the listener, from list_listeners.")] string listenerId,
-        [Description("The message for the listener.")] string message,
+        [Description(ListenerIdDescription)] string listenerId,
+        [Description(ListenerMessageDescription)] string message,
         CancellationToken cancellationToken)
     {
         var listener = directory.Find(listenerId);
@@ -60,7 +66,7 @@ public sealed class ListenerToolset(
     }
 
     public Task<ListenerToolResult> RelayToMasterAsync(
-        [Description("The message for the master session.")] string message,
+        [Description(MasterMessageDescription)] string message,
         CancellationToken cancellationToken)
     {
         var master = directory.Listeners.FirstOrDefault(listener => listener.Definition.Kind == ListenerKind.Master);

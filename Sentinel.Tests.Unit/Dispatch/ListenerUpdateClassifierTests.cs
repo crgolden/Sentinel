@@ -13,13 +13,13 @@ public sealed class ListenerUpdateClassifierTests
     public void Classify_StatusUpdateWithApprovalRequest_ReturnsTheStateTaskAndRequest()
     {
         // Arrange
-        var taskId = Generated.LowercaseToken(12);
-        var approvalId = Generated.LowercaseToken(12);
-        var tool = Generated.LowercaseToken(8);
+        var taskId = Generated.NewLettersOnlyToken();
+        var approvalId = Generated.NewLettersOnlyToken();
+        var tool = Generated.NewLettersOnlyToken();
         var update = new TaskStatusUpdateEvent
         {
             TaskId = taskId,
-            ContextId = Generated.LowercaseToken(12),
+            ContextId = Generated.NewLettersOnlyToken(),
             Status = new TaskStatus { State = TaskState.InputRequired, Message = AgentMessage(Part.FromText(Generated.NewMessageText()), ApprovalPart(approvalId, tool)) },
         };
 
@@ -38,7 +38,7 @@ public sealed class ListenerUpdateClassifierTests
     public void Classify_TaskWithoutApproval_ReturnsTheStateOnly()
     {
         // Arrange
-        var task = new AgentTask { Id = Generated.LowercaseToken(12), ContextId = Generated.LowercaseToken(12), Status = new TaskStatus { State = TaskState.Completed } };
+        var task = new AgentTask { Id = Generated.NewLettersOnlyToken(), ContextId = Generated.NewLettersOnlyToken(), Status = new TaskStatus { State = TaskState.Completed } };
 
         // Act
         var classified = ListenerUpdateClassifier.Classify(task);
@@ -67,9 +67,9 @@ public sealed class ListenerUpdateClassifierTests
         // Arrange
         var update = new TaskArtifactUpdateEvent
         {
-            TaskId = Generated.LowercaseToken(12),
-            ContextId = Generated.LowercaseToken(12),
-            Artifact = new Artifact { ArtifactId = Generated.LowercaseToken(8), Parts = [Part.FromText(Generated.NewMessageText())] },
+            TaskId = Generated.NewLettersOnlyToken(),
+            ContextId = Generated.NewLettersOnlyToken(),
+            Artifact = new Artifact { ArtifactId = Generated.NewLettersOnlyToken(), Parts = [Part.FromText(Generated.NewMessageText())] },
         };
 
         // Act
@@ -93,7 +93,7 @@ public sealed class ListenerUpdateClassifierTests
     public void FindApproval_DataPartOfAnotherKind_IsIgnored()
     {
         // Arrange
-        var other = Part.FromData(JsonSerializer.SerializeToElement(new Dictionary<string, string> { [ApprovalContract.KindProperty] = Generated.LowercaseToken(10) }));
+        var other = Part.FromData(JsonSerializer.SerializeToElement(new Dictionary<string, string> { [ApprovalContract.KindProperty] = Generated.NewLettersOnlyToken() }));
 
         // Act
         var approval = ListenerUpdateClassifier.FindApproval([other, Part.FromText(Generated.NewMessageText())]);
@@ -106,7 +106,7 @@ public sealed class ListenerUpdateClassifierTests
     public void ResponsePart_CarriesTheListenersApprovalIdDecisionAndOperator()
     {
         // Arrange
-        var listenerApprovalId = Generated.LowercaseToken(12);
+        var listenerApprovalId = Generated.NewLettersOnlyToken();
         var approval = Approval(listenerApprovalId);
         var reason = Generated.NewMessageText();
 
@@ -120,7 +120,7 @@ public sealed class ListenerUpdateClassifierTests
 
     private static Message AgentMessage(params Part[] parts) => new()
     {
-        MessageId = Generated.LowercaseToken(12),
+        MessageId = Generated.NewLettersOnlyToken(),
         Role = Role.Agent,
         Parts = [.. parts],
     };
@@ -130,7 +130,7 @@ public sealed class ListenerUpdateClassifierTests
             ApprovalContract.RequestKind,
             approvalId,
             tool,
-            JsonSerializer.SerializeToElement(new Dictionary<string, string> { [Generated.LowercaseToken(5)] = Generated.LowercaseToken(5) }),
+            JsonSerializer.SerializeToElement(new Dictionary<string, string> { [Generated.NewLettersOnlyToken()] = Generated.NewLettersOnlyToken() }),
             ApprovalRisk.High,
             Generated.NewUtcTimestamp()),
         SentinelJson.Options));
@@ -141,9 +141,9 @@ public sealed class ListenerUpdateClassifierTests
         return new PendingApproval(
             approvalId,
             ApprovalKind.ListenerInput,
-            new ConversationKey(Generated.NewUserId(), Generated.LowercaseToken(8)),
+            new ConversationKey(Generated.NewUserId(), Generated.NewLettersOnlyToken()),
             null,
-            Generated.LowercaseToken(8),
+            Generated.NewLettersOnlyToken(),
             JsonSerializer.Serialize(new Dictionary<string, string>()),
             ApprovalRisk.Low,
             Generated.NewMessageText(),

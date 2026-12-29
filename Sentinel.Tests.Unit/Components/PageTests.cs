@@ -58,7 +58,7 @@ public sealed class PageTests : IDisposable
         // Arrange
         var listener = ListenerFixtures.Online(ListenerFixtures.Definition());
         var check = new StatusCheck(Generated.NewDisplayName(), ListenerHealth.Healthy, Generated.NewMessageText(), Generated.NewUtcTimestamp());
-        var artifact = new ArtifactItem(Generated.LowercaseToken(8), Generated.NewDisplayName(), ArtifactKind.Log, Generated.NewUtcTimestamp(), null, null, null);
+        var artifact = new ArtifactItem(Generated.NewLettersOnlyToken(), Generated.NewDisplayName(), ArtifactKind.Log, Generated.NewUtcTimestamp(), null, null, null);
         _harness.Listeners(listener);
         _harness.Feeds.Setup(feeds => feeds.GetStatusAsync(listener.Id)).ReturnsAsync(new ListenerStatusFeed { GeneratedAt = Generated.NewUtcTimestamp(), Health = ListenerHealth.Healthy, Checks = [check] });
         _harness.Feeds.Setup(feeds => feeds.GetArtifactsAsync(listener.Id)).ReturnsAsync(new ArtifactFeed { GeneratedAt = Generated.NewUtcTimestamp(), Items = [artifact] });
@@ -95,9 +95,9 @@ public sealed class PageTests : IDisposable
     public void ListenerPage_UnknownListener_SaysSo()
     {
         // Arrange
-        var listenerId = Generated.LowercaseToken(8);
+        var listenerId = Generated.NewLettersOnlyToken();
         _harness.Listeners();
-        _harness.Directory.Setup(directory => directory.Find(listenerId)).Returns((ListenerSnapshot?)null);
+        _harness.ListenerDirectory.Setup(directory => directory.Find(listenerId)).Returns((ListenerSnapshot?)null);
         _harness.NoFeeds(listenerId);
 
         // Act
@@ -155,7 +155,7 @@ public sealed class PageTests : IDisposable
     public void ApprovalsPage_ApprovalRequestedEvent_Reloads()
     {
         // Arrange
-        var approval = ApprovalFixtures.Pending(conversation: new ConversationKey(_harness.OperatorId, Generated.LowercaseToken(8)));
+        var approval = ApprovalFixtures.Pending(conversation: new ConversationKey(_harness.OperatorId, Generated.NewLettersOnlyToken()));
         _harness.Approvals.SetupSequence(approvals => approvals.GetPendingAsync(_harness.OperatorId)).ReturnsAsync([]).ReturnsAsync([approval]);
         var cut = _harness.Context.Render<ApprovalsPage>();
         var entry = Transcripts.Entry(TranscriptRole.Agent, TranscriptEntryKind.ApprovalRequested);
@@ -174,10 +174,10 @@ public sealed class PageTests : IDisposable
         var master = ListenerFixtures.Online(ListenerFixtures.Definition(ListenerKind.Master));
         var sessionId = Guid.NewGuid().ToString();
         var session = new SessionRow(sessionId, Generated.NewHostLabel(), Generated.NewMessageText(), null, Generated.NewUtcTimestamp());
-        var handoff = new HandoffRow(Generated.LowercaseToken(10), Generated.LowercaseToken(6), Generated.LowercaseToken(6), Generated.NewMessageText(), Generated.LowercaseToken(5), null, Generated.NewUtcTimestamp());
-        var claim = new ClaimRow { SessionId = session.SessionId, Repo = Generated.LowercaseToken(6), ClaimedAt = Generated.NewUtcTimestamp(), Files = [Generated.LowercaseToken(6)] };
-        var gate = new GateRow(session.SessionId, session.Machine, Generated.LowercaseToken(6), GateState.Finished, Generated.LowercaseToken(6), Generated.NewUtcTimestamp());
-        var inventory = new InventoryRow(session.Machine, session.SessionId, Generated.LowercaseToken(6), session.Goal, Generated.NewUtcTimestamp());
+        var handoff = new HandoffRow(Generated.NewLettersOnlyToken(), Generated.NewLettersOnlyToken(), Generated.NewLettersOnlyToken(), Generated.NewMessageText(), Generated.NewLettersOnlyToken(), null, Generated.NewUtcTimestamp());
+        var claim = new ClaimRow { SessionId = session.SessionId, Repo = Generated.NewLettersOnlyToken(), ClaimedAt = Generated.NewUtcTimestamp(), Files = [Generated.NewLettersOnlyToken()] };
+        var gate = new GateRow(session.SessionId, session.Machine, Generated.NewLettersOnlyToken(), GateState.Finished, Generated.NewLettersOnlyToken(), Generated.NewUtcTimestamp());
+        var inventory = new InventoryRow(session.Machine, session.SessionId, Generated.NewLettersOnlyToken(), session.Goal, Generated.NewUtcTimestamp());
         _harness.Listeners(master);
         _harness.Feeds.Setup(feeds => feeds.GetBoardAsync(master.Id)).ReturnsAsync(new BoardSnapshot
         {
@@ -218,9 +218,9 @@ public sealed class PageTests : IDisposable
     {
         // Arrange
         var master = ListenerFixtures.Online(ListenerFixtures.Definition(ListenerKind.Master));
-        var run = new AuditRow(Generated.LowercaseToken(8), Generated.NewUtcTimestamp(), Generated.NewMessageText(), Generated.NewHttpsUri(Generated.NewHostname()), Generated.NewUtcTimestamp());
-        var report = new ArtifactItem(Generated.LowercaseToken(8), Generated.NewDisplayName(), ArtifactKind.AuditReport, Generated.NewUtcTimestamp(), null, null, null);
-        var log = new ArtifactItem(Generated.LowercaseToken(8), Generated.NewDisplayName(), ArtifactKind.Log, Generated.NewUtcTimestamp(), null, null, null);
+        var run = new AuditRow(Generated.NewLettersOnlyToken(), Generated.NewUtcTimestamp(), Generated.NewMessageText(), Generated.NewHttpsUri(Generated.NewHostname()), Generated.NewUtcTimestamp());
+        var report = new ArtifactItem(Generated.NewLettersOnlyToken(), Generated.NewDisplayName(), ArtifactKind.AuditReport, Generated.NewUtcTimestamp(), null, null, null);
+        var log = new ArtifactItem(Generated.NewLettersOnlyToken(), Generated.NewDisplayName(), ArtifactKind.Log, Generated.NewUtcTimestamp(), null, null, null);
         _harness.Listeners(master);
         _harness.Feeds.Setup(feeds => feeds.GetBoardAsync(master.Id)).ReturnsAsync(new BoardSnapshot { GeneratedAt = Generated.NewUtcTimestamp(), Audits = [run] });
         _harness.Feeds.Setup(feeds => feeds.GetArtifactsAsync(master.Id)).ReturnsAsync(new ArtifactFeed { GeneratedAt = Generated.NewUtcTimestamp(), Items = [report, log] });
@@ -253,7 +253,7 @@ public sealed class PageTests : IDisposable
         // Arrange
         var withArtifacts = ListenerFixtures.Online(ListenerFixtures.Definition());
         var without = ListenerFixtures.Online(ListenerFixtures.Definition());
-        var item = new ArtifactItem(Generated.LowercaseToken(8), Generated.NewDisplayName(), ArtifactKind.Snapshot, Generated.NewUtcTimestamp(), null, null, null);
+        var item = new ArtifactItem(Generated.NewLettersOnlyToken(), Generated.NewDisplayName(), ArtifactKind.Snapshot, Generated.NewUtcTimestamp(), null, null, null);
         _harness.Listeners(withArtifacts, without);
         _harness.Feeds.Setup(feeds => feeds.GetArtifactsAsync(withArtifacts.Id)).ReturnsAsync(new ArtifactFeed { GeneratedAt = Generated.NewUtcTimestamp(), Items = [item] });
         _harness.Feeds.Setup(feeds => feeds.GetArtifactsAsync(without.Id)).ReturnsAsync((ArtifactFeed?)null);
@@ -284,8 +284,8 @@ public sealed class PageTests : IDisposable
     {
         // Arrange
         var approvalId = Guid.NewGuid();
-        var granted = new AuditEntry(Generated.NewUtcTimestamp(), _harness.OperatorId, AuditAction.ApprovalGranted, Generated.LowercaseToken(8), approvalId, Generated.NewMessageText());
-        var dispatched = new AuditEntry(Generated.NewUtcTimestamp(), _harness.OperatorId, AuditAction.MessageDispatched, Generated.LowercaseToken(8), null, null);
+        var granted = new AuditEntry(Generated.NewUtcTimestamp(), _harness.OperatorId, AuditAction.ApprovalGranted, Generated.NewLettersOnlyToken(), approvalId, Generated.NewMessageText());
+        var dispatched = new AuditEntry(Generated.NewUtcTimestamp(), _harness.OperatorId, AuditAction.MessageDispatched, Generated.NewLettersOnlyToken(), null, null);
         _harness.Audit.Setup(audit => audit.ReadLatestAsync(It.IsAny<int>())).ReturnsAsync([granted, dispatched]);
 
         // Act

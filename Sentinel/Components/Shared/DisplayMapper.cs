@@ -44,6 +44,42 @@ public static class DisplayMapper
 
     public const string NeverTimestamp = "Never";
 
+    public const string OnlineLabel = "Online";
+
+    public const string OfflineLabel = "Offline";
+
+    public const string MisconfiguredLabel = "Misconfigured";
+
+    public const string CheckingLabel = "Checking";
+
+    public const string UnreachableProblem = "The agent card could not be fetched.";
+
+    public const string NoInterfacesProblem = "The agent card lists no interfaces.";
+
+    public const string InsecureInterfaceProblem = "The agent card lists an interface that is not https.";
+
+    public const string ForeignOriginProblem = "The agent card points outside the configured address.";
+
+    public const string NoProblem = "No problem reported.";
+
+    public const string RunningLabel = "Running";
+
+    public const string AwaitingApprovalLabel = "Awaiting approval";
+
+    public const string CompletedLabel = "Completed";
+
+    public const string FailedLabel = "Failed";
+
+    public const string InterruptedLabel = "Interrupted";
+
+    public const string CanceledLabel = "Canceled";
+
+    public const string OperatorRoleLabel = "You";
+
+    public const string AgentRoleLabel = "Agent";
+
+    public const string SentinelRoleLabel = "Sentinel";
+
     public static string BadgeClass(ListenerState state) => state switch
     {
         ListenerState.Online => Success,
@@ -90,36 +126,36 @@ public static class DisplayMapper
 
     public static string Label(ListenerState state) => state switch
     {
-        ListenerState.Online => "Online",
-        ListenerState.Offline => "Offline",
-        ListenerState.Misconfigured => "Misconfigured",
-        _ => "Checking",
+        ListenerState.Online => OnlineLabel,
+        ListenerState.Offline => OfflineLabel,
+        ListenerState.Misconfigured => MisconfiguredLabel,
+        _ => CheckingLabel,
     };
 
     public static string Label(ListenerProblem problem) => problem switch
     {
-        ListenerProblem.Unreachable => "The agent card could not be fetched.",
-        ListenerProblem.NoInterfaces => "The agent card lists no interfaces.",
-        ListenerProblem.InsecureInterface => "The agent card lists an interface that is not https.",
-        ListenerProblem.ForeignOrigin => "The agent card points outside the configured address.",
-        _ => "No problem reported.",
+        ListenerProblem.Unreachable => UnreachableProblem,
+        ListenerProblem.NoInterfaces => NoInterfacesProblem,
+        ListenerProblem.InsecureInterface => InsecureInterfaceProblem,
+        ListenerProblem.ForeignOrigin => ForeignOriginProblem,
+        _ => NoProblem,
     };
 
     public static string Label(RunState state) => state switch
     {
-        RunState.Running => "Running",
-        RunState.AwaitingApproval => "Awaiting approval",
-        RunState.Completed => "Completed",
-        RunState.Failed => "Failed",
-        RunState.Interrupted => "Interrupted",
-        _ => "Canceled",
+        RunState.Running => RunningLabel,
+        RunState.AwaitingApproval => AwaitingApprovalLabel,
+        RunState.Completed => CompletedLabel,
+        RunState.Failed => FailedLabel,
+        RunState.Interrupted => InterruptedLabel,
+        _ => CanceledLabel,
     };
 
     public static string Label(TranscriptRole role) => role switch
     {
-        TranscriptRole.Operator => "You",
-        TranscriptRole.Agent => "Agent",
-        _ => "Sentinel",
+        TranscriptRole.Operator => OperatorRoleLabel,
+        TranscriptRole.Agent => AgentRoleLabel,
+        _ => SentinelRoleLabel,
     };
 
     public static string Timestamp(DateTimeOffset? at) =>

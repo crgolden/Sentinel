@@ -1,5 +1,6 @@
 namespace Sentinel.Tests.Unit.TestSupport;
 
+using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using Bunit;
 using Microsoft.Extensions.DependencyInjection;
@@ -15,7 +16,7 @@ internal sealed class ComponentHarness : IDisposable
     internal ComponentHarness()
     {
         Context = new BunitContext();
-        Context.Services.AddSingleton(Directory.Object);
+        Context.Services.AddSingleton(ListenerDirectory.Object);
         Context.Services.AddSingleton(Feeds.Object);
         Context.Services.AddSingleton(Approvals.Object);
         Context.Services.AddSingleton(Reader.Object);
@@ -25,7 +26,7 @@ internal sealed class ComponentHarness : IDisposable
         var authorization = Context.AddAuthorization();
         authorization.SetAuthorized(Generated.NewDisplayName());
         authorization.SetClaims(
-            new Claim(AuthorizationPolicies.SubjectClaimType, OperatorId.ToString()),
+            new Claim(JwtRegisteredClaimNames.Sub, OperatorId.ToString()),
             new Claim(AuthorizationPolicies.RoleClaimType, AuthorizationPolicies.OperatorRole));
     }
 
@@ -33,7 +34,7 @@ internal sealed class ComponentHarness : IDisposable
 
     internal Guid OperatorId { get; } = Generated.NewUserId();
 
-    internal Mock<IListenerDirectory> Directory { get; } = new(MockBehavior.Strict);
+    internal Mock<IListenerDirectory> ListenerDirectory { get; } = new(MockBehavior.Strict);
 
     internal Mock<IFeedReader> Feeds { get; } = new(MockBehavior.Strict);
 
@@ -64,12 +65,12 @@ internal sealed class ComponentHarness : IDisposable
 
     internal void Listeners(params ListenerSnapshot[] snapshots)
     {
-        Directory.SetupAdd(directory => directory.Changed += It.IsAny<Action>());
-        Directory.SetupRemove(directory => directory.Changed -= It.IsAny<Action>());
-        Directory.Setup(directory => directory.Listeners).Returns(snapshots);
+        ListenerDirectory.SetupAdd(directory => directory.Changed += It.IsAny<Action>());
+        ListenerDirectory.SetupRemove(directory => directory.Changed -= It.IsAny<Action>());
+        ListenerDirectory.Setup(directory => directory.Listeners).Returns(snapshots);
         foreach (var snapshot in snapshots)
         {
-            Directory.Setup(directory => directory.Find(snapshot.Id)).Returns(snapshot);
+            ListenerDirectory.Setup(directory => directory.Find(snapshot.Id)).Returns(snapshot);
         }
     }
 }

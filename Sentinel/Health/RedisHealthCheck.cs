@@ -12,7 +12,7 @@ public sealed class RedisHealthCheck(IDatabase database) : IHealthCheck
         try
         {
             var latency = await database.PingAsync();
-            return HealthCheckResult.Healthy(latency.ToString("c", System.Globalization.CultureInfo.InvariantCulture));
+            return HealthCheckResult.Healthy(Create(System.Globalization.CultureInfo.InvariantCulture, $"{latency:c}"));
         }
         catch (RedisException ex)
         {

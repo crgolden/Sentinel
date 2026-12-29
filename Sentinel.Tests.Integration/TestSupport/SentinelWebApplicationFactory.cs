@@ -17,7 +17,7 @@ using StackExchange.Redis;
 
 public sealed class SentinelWebApplicationFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
-    internal static readonly string TestScheme = Generated.LowercaseToken(12);
+    internal static readonly string TestScheme = Generated.NewLettersOnlyToken();
 
     private readonly HostRoutingHandler _routing = new();
     private readonly string _accessToken;
@@ -42,13 +42,13 @@ public sealed class SentinelWebApplicationFactory : WebApplicationFactory<Progra
 
     public Uri OfflineListenerAddress { get; } = new UriBuilder(Uri.UriSchemeHttps, Generated.NewHostname()).Uri;
 
-    public string ToolListenerId { get; } = Generated.LowercaseToken(10);
+    public string ToolListenerId { get; } = Generated.NewLettersOnlyToken();
 
-    public string MasterListenerId { get; } = Generated.LowercaseToken(10);
+    public string MasterListenerId { get; } = Generated.NewLettersOnlyToken();
 
-    public string MisconfiguredListenerId { get; } = Generated.LowercaseToken(10);
+    public string MisconfiguredListenerId { get; } = Generated.NewLettersOnlyToken();
 
-    public string OfflineListenerId { get; } = Generated.LowercaseToken(10);
+    public string OfflineListenerId { get; } = Generated.NewLettersOnlyToken();
 
     public FeedPayloads Feeds { get; } = FeedFixtures.Create();
 

@@ -23,7 +23,7 @@ decides. Redis holds every piece of state that must outlive a browser tab or a r
 | `Sentinel/Components` | `App`, `Routes`, `MainLayout`, the pages and the shared components; `DisplayMapper` holds every display decision |
 | `Sentinel.Tests.Unit`, `Sentinel.Tests.Integration` | the two test tiers ([TESTING.md](TESTING.md)) |
 | `.github/workflows/main_crgolden-sentinel.yml` | build, inspect, test, analyze and deploy |
-| `NuGet.Config`, `dotnet-tools.json`, `global.json`, `coverage.settings.xml` | package sources (`Shared` from GitHub Packages), pinned tools, the SDK, integration coverage settings |
+| `NuGet.Config`, `.config/dotnet-tools.json`, `global.json`, `coverage.settings.xml` | package sources (`Shared` from GitHub Packages), pinned tools, the SDK, integration coverage settings |
 | `gate.ps1`, `gate.steps.psd1`, `scripts/gate/` | the maintainers' local gate: its entry point, its step list and the script that holds Redis open around the integration tier (README.md, "Gate") |
 
 ## Data flow of one turn
@@ -70,7 +70,8 @@ decides. Redis holds every piece of state that must outlive a browser tab or a r
 
 - **Telemetry** is production-only: OpenTelemetry traces (with the `Sentinel` activity source and the Agent Framework
   spans) and metrics over OTLP, and Serilog to an Elasticsearch data stream. Background polls suppress their own
-  instrumentation.
+  instrumentation. `CallerTrace` names the user on each request's span before authorization, so a refused request
+  names its user too.
 - **Free tier**: 32-bit `win-x86`, no Always On (the keepalive), a daily CPU quota (modest refresh intervals) and a small
   WebSocket allowance (one or two operator tabs).
 - **Warnings are errors**, and CI also fails on any `jb inspectcode` result and any open SonarCloud issue.

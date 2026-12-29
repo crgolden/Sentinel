@@ -37,7 +37,7 @@ public sealed class Telemetry : IDisposable
     {
         Activity.Current?.AddException(exception);
         _listenerRefreshFailureCounter.Add(
-            1,
+            Metrics.OccurrencesPerEvent,
             new TagList
             {
                 { Metrics.ListenerTagName, listenerId },
@@ -49,7 +49,7 @@ public sealed class Telemetry : IDisposable
     {
         Activity.Current?.AddException(exception);
         _feedRefreshFailureCounter.Add(
-            1,
+            Metrics.OccurrencesPerEvent,
             new TagList
             {
                 { Metrics.ListenerTagName, listenerId },
@@ -61,7 +61,7 @@ public sealed class Telemetry : IDisposable
     {
         Activity.Current?.AddException(exception);
         _dispatchFailureCounter.Add(
-            1,
+            Metrics.OccurrencesPerEvent,
             new TagList
             {
                 { Metrics.TargetTagName, targetId },
@@ -71,7 +71,7 @@ public sealed class Telemetry : IDisposable
 
     public void ApprovalDecided(bool approved) =>
         _approvalDecisionCounter.Add(
-            1,
+            Metrics.OccurrencesPerEvent,
             new TagList
             {
                 { Metrics.DecisionTagName, approved ? Metrics.ApprovedDecision : Metrics.RejectedDecision },
@@ -104,5 +104,11 @@ public sealed class Telemetry : IDisposable
         public const string ApprovedDecision = "approved";
 
         public const string RejectedDecision = "rejected";
+
+        public const long OccurrencesPerEvent = 1;
+
+        public const string ListenerTurnActivityName = "sentinel.listener.turn";
+
+        public const string OrchestratorTurnActivityName = "sentinel.orchestrator.turn";
     }
 }

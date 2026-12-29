@@ -32,7 +32,7 @@ public sealed class FeedRefreshTests(SentinelWebApplicationFactory factory)
 
         await factory.Hosted<FeedRefreshService>().RefreshAllAsync(TestContext.Current.CancellationToken);
 
-        Assert.Equal(0, factory.ToolListener.UnauthorizedRequests);
+        Assert.False(factory.ToolListener.ReceivedUnauthorizedRequest);
         Assert.True(factory.TokenEndpoint.Requests > 0);
     }
 }

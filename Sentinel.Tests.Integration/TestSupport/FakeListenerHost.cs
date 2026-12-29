@@ -30,7 +30,7 @@ public sealed class FakeListenerHost : IAsyncDisposable
 
     public FakeListenerHandler Handler { get; }
 
-    public int UnauthorizedRequests => _unauthorized.Count;
+    public bool ReceivedUnauthorizedRequest => _unauthorized.Count > 0;
 
     public HttpMessageHandler HttpHandler => _app.GetTestServer().CreateHandler();
 

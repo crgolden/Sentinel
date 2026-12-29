@@ -94,7 +94,7 @@ public sealed class ListenerToolsetTests
     public async Task AskListenerAsync_UnknownListener_ReportsItWithoutRunningAnything()
     {
         // Arrange
-        var listenerId = Generated.LowercaseToken(8);
+        var listenerId = Generated.NewLettersOnlyToken();
         _directory.Setup(directory => directory.Find(listenerId)).Returns((ListenerSnapshot?)null);
 
         // Act

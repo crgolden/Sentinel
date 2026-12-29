@@ -17,7 +17,7 @@ public sealed class SharedComponentTests : IDisposable
     public void StatusBadge_RendersTheStateLabelAndClass()
     {
         // Arrange
-        var id = Generated.LowercaseToken(8);
+        var id = Generated.NewLettersOnlyToken();
 
         // Act
         var cut = _harness.Context.Render<StatusBadge>(parameters => parameters.Add(p => p.State, ListenerState.Offline).Add(p => p.Id, id));
@@ -78,8 +78,8 @@ public sealed class SharedComponentTests : IDisposable
         // Arrange
         var text = Generated.NewMessageText();
         var link = Generated.NewHttpsUri(Generated.NewHostname());
-        var item = new ArtifactItem(Generated.LowercaseToken(8), Generated.NewDisplayName(), ArtifactKind.Report, Generated.NewUtcTimestamp(), Generated.NewMessageText(), link, text);
-        var id = Generated.LowercaseToken(8);
+        var item = new ArtifactItem(Generated.NewLettersOnlyToken(), Generated.NewDisplayName(), ArtifactKind.Report, Generated.NewUtcTimestamp(), Generated.NewMessageText(), link, text);
+        var id = Generated.NewLettersOnlyToken();
 
         // Act
         var cut = _harness.Context.Render<ArtifactList>(parameters => parameters.Add(p => p.Items, [item]).Add(p => p.Id, id));
@@ -95,7 +95,7 @@ public sealed class SharedComponentTests : IDisposable
     public void ArtifactList_NoItems_SaysSo()
     {
         // Arrange
-        var id = Generated.LowercaseToken(8);
+        var id = Generated.NewLettersOnlyToken();
 
         // Act
         var cut = _harness.Context.Render<ArtifactList>(parameters => parameters.Add(p => p.Items, []).Add(p => p.Id, id));

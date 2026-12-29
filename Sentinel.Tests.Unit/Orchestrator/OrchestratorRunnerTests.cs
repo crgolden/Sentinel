@@ -11,10 +11,10 @@ public sealed class OrchestratorRunnerTests
     public void ToolCallOf_FunctionCall_CapturesTheRequestCallNameAndArguments()
     {
         // Arrange
-        var requestId = Generated.LowercaseToken(10);
-        var argumentName = Generated.LowercaseToken(7);
+        var requestId = Generated.NewLettersOnlyToken();
+        var argumentName = Generated.NewLettersOnlyToken();
         var argumentValue = Generated.NewMessageText();
-        var call = new FunctionCallContent(Generated.LowercaseToken(10), ListenerToolset.RelayToMasterName, new Dictionary<string, object?> { [argumentName] = argumentValue });
+        var call = new FunctionCallContent(Generated.NewLettersOnlyToken(), ListenerToolset.RelayToMasterName, new Dictionary<string, object?> { [argumentName] = argumentValue });
 
         // Act
         var toolCall = OrchestratorRunner.ToolCallOf(new ToolApprovalRequestContent(requestId, call));
@@ -30,9 +30,9 @@ public sealed class OrchestratorRunnerTests
     public void ResponseOf_StoredToolCall_RebuildsTheResponseForTheSameCall(bool approved)
     {
         // Arrange
-        var argumentName = Generated.LowercaseToken(7);
-        var call = new FunctionCallContent(Generated.LowercaseToken(10), ListenerToolset.RelayToMasterName, new Dictionary<string, object?> { [argumentName] = Generated.NewMessageText() });
-        var toolCall = OrchestratorRunner.ToolCallOf(new ToolApprovalRequestContent(Generated.LowercaseToken(10), call));
+        var argumentName = Generated.NewLettersOnlyToken();
+        var call = new FunctionCallContent(Generated.NewLettersOnlyToken(), ListenerToolset.RelayToMasterName, new Dictionary<string, object?> { [argumentName] = Generated.NewMessageText() });
+        var toolCall = OrchestratorRunner.ToolCallOf(new ToolApprovalRequestContent(Generated.NewLettersOnlyToken(), call));
         var reason = Generated.NewMessageText();
 
         // Act

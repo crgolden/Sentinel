@@ -9,13 +9,13 @@ public sealed class RedisApprovalStore(IDatabase database) : IApprovalStore
     public Task AddAsync(PendingApproval approval) =>
         database.HashSetAsync(
             RedisKeys.Approvals(approval.Conversation.OperatorId),
-            approval.Id.ToString("N"),
+            $"{approval.Id:N}",
             JsonSerializer.Serialize(approval, SentinelJson.Options));
 
     public async Task<PendingApproval?> TakeAsync(Guid operatorId, Guid approvalId)
     {
         var key = RedisKeys.Approvals(operatorId);
-        var field = approvalId.ToString("N");
+        var field = $"{approvalId:N}";
         var value = await database.HashGetAsync(key, field);
         if (value.IsNullOrEmpty || !await database.HashDeleteAsync(key, field))
         {

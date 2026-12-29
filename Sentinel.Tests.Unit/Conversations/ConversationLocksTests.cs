@@ -11,7 +11,7 @@ public sealed class ConversationLocksTests
     public async Task AcquireAsync_SameConversationWhileHeld_WaitsForTheRelease()
     {
         // Arrange
-        var key = new ConversationKey(Generated.NewUserId(), Generated.LowercaseToken(8));
+        var key = new ConversationKey(Generated.NewUserId(), Generated.NewLettersOnlyToken());
         var held = await _locks.AcquireAsync(key, TestContext.Current.CancellationToken);
         var waiting = _locks.AcquireAsync(key, TestContext.Current.CancellationToken);
         var waitedBeforeRelease = waiting.IsCompleted;
@@ -29,10 +29,11 @@ public sealed class ConversationLocksTests
     {
         // Arrange
         var operatorId = Generated.NewUserId();
-        using var held = await _locks.AcquireAsync(new ConversationKey(operatorId, Generated.LowercaseToken(8)), TestContext.Current.CancellationToken);
+        var heldTargetId = Generated.NewLettersOnlyToken();
+        using var held = await _locks.AcquireAsync(new ConversationKey(operatorId, heldTargetId), TestContext.Current.CancellationToken);
 
         // Act
-        var other = _locks.AcquireAsync(new ConversationKey(operatorId, Generated.LowercaseToken(9)), TestContext.Current.CancellationToken);
+        var other = _locks.AcquireAsync(new ConversationKey(operatorId, Generated.NewTokenOtherThan(heldTargetId)), TestContext.Current.CancellationToken);
 
         // Assert
         Assert.True(other.IsCompletedSuccessfully);

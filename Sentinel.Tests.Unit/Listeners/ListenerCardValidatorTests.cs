@@ -97,7 +97,7 @@ public sealed class ListenerCardValidatorTests
     public void SupportsFeeds_NoCapabilities_ReturnsFalse()
     {
         // Arrange
-        var card = new AgentCard { Name = Generated.LowercaseToken(6), Description = Generated.NewMessageText(), Version = Generated.LowercaseToken(3) };
+        var card = new AgentCard { Name = Generated.NewLettersOnlyToken(), Description = Generated.NewMessageText(), Version = Generated.NewLettersOnlyToken() };
 
         // Act
         var supported = ListenerCardValidator.SupportsFeeds(card);

@@ -13,7 +13,7 @@ public sealed class ListenerAgentCacheTests
 
     public ListenerAgentCacheTests()
     {
-        _httpClientFactory.Setup(factory => factory.CreateClient(ListenerHttpClientNames.A2A)).Returns(() => new HttpClient());
+        _httpClientFactory.Setup(factory => factory.CreateClient(ListenerHttpClientNames.A2A)).Returns(() => new HttpClient(StubHttpMessageHandler.Throwing(new InvalidOperationException())));
         _cache = new ListenerAgentCache(_directory.Object, _httpClientFactory.Object);
     }
 

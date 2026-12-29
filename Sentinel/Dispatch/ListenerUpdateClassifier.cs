@@ -28,7 +28,7 @@ public static class ListenerUpdateClassifier
         Part.FromData(JsonSerializer.SerializeToElement(
             new ApprovalResponsePart(
                 ApprovalContract.ResponseKind,
-                approval.ListenerApprovalId ?? approval.Id.ToString("N"),
+                approval.ListenerApprovalId ?? $"{approval.Id:N}",
                 approved,
                 reason,
                 approval.Conversation.OperatorId),

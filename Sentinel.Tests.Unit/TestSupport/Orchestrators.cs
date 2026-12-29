@@ -5,7 +5,7 @@ using Sentinel.Orchestrator;
 internal static class Orchestrators
 {
     internal static OrchestratorOptions Options() => new(
-        Generated.LowercaseToken(10),
+        Generated.NewLettersOnlyToken(),
         Generated.NewCount(),
         Generated.NewMessageText(),
         Generated.NewMessageText(),

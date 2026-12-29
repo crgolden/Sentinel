@@ -11,7 +11,7 @@ public sealed class DispatchCommandTests
     public void Message_CarriesTheTextAndOrigin()
     {
         // Arrange
-        var conversation = new ConversationKey(Generated.NewUserId(), Generated.LowercaseToken(8));
+        var conversation = new ConversationKey(Generated.NewUserId(), Generated.NewLettersOnlyToken());
         var origin = ConversationKey.Orchestrator(conversation.OperatorId);
         var text = Generated.NewMessageText();
 
@@ -30,9 +30,9 @@ public sealed class DispatchCommandTests
         var approval = new PendingApproval(
             approvalId,
             ApprovalKind.ListenerInput,
-            new ConversationKey(Generated.NewUserId(), Generated.LowercaseToken(8)),
+            new ConversationKey(Generated.NewUserId(), Generated.NewLettersOnlyToken()),
             null,
-            Generated.LowercaseToken(8),
+            Generated.NewLettersOnlyToken(),
             Generated.NewMessageText(),
             ApprovalRisk.High,
             Generated.NewMessageText(),
@@ -53,7 +53,7 @@ public sealed class DispatchCommandTests
     public void Resume_HasNoPayload()
     {
         // Arrange
-        var conversation = new ConversationKey(Generated.NewUserId(), Generated.LowercaseToken(8));
+        var conversation = new ConversationKey(Generated.NewUserId(), Generated.NewLettersOnlyToken());
 
         // Act
         var command = DispatchCommand.Resume(conversation);

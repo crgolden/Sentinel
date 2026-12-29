@@ -12,15 +12,15 @@ internal static class ApprovalFixtures
         return new PendingApproval(
             approvalId,
             kind,
-            conversation ?? new ConversationKey(Generated.NewUserId(), Generated.LowercaseToken(8)),
+            conversation ?? new ConversationKey(Generated.NewUserId(), Generated.NewLettersOnlyToken()),
             null,
-            Generated.LowercaseToken(8),
-            JsonSerializer.Serialize(new Dictionary<string, string> { [Generated.LowercaseToken(5)] = Generated.LowercaseToken(6) }),
+            Generated.NewLettersOnlyToken(),
+            JsonSerializer.Serialize(new Dictionary<string, string> { [Generated.NewLettersOnlyToken()] = Generated.NewLettersOnlyToken() }),
             ApprovalRisk.High,
             Generated.NewMessageText(),
             Generated.NewUtcTimestamp(),
             Generated.NewUtcTimestamp(),
-            Generated.LowercaseToken(12),
+            Generated.NewLettersOnlyToken(),
             null);
     }
 }

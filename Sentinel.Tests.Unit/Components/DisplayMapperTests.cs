@@ -168,7 +168,7 @@ public sealed class DisplayMapperTests
     public void ElementId_JoinsThePrefixAndId()
     {
         // Arrange
-        var prefix = Generated.LowercaseToken(6);
+        var prefix = Generated.NewLettersOnlyToken();
         var entityId = Guid.NewGuid();
 
         // Act

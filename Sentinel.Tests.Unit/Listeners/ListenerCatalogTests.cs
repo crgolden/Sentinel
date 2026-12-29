@@ -23,7 +23,7 @@ public sealed class ListenerCatalogTests
     public void Validate_UppercaseId_Throws()
     {
         // Arrange
-        var uppercaseId = Generated.UppercaseToken(8);
+        var uppercaseId = Generated.NewHostLabel().ToUpperInvariant();
         var definition = ListenerFixtures.Definition() with { Id = uppercaseId };
 
         // Act
@@ -37,7 +37,7 @@ public sealed class ListenerCatalogTests
     public void Validate_IdStartingWithADigit_Throws()
     {
         // Arrange
-        var digitFirstId = $"{Generated.DigitToken(1)}{Generated.LowercaseToken(7)}";
+        var digitFirstId = $"{Generated.NewDigitsOnlyToken()}{Generated.NewLettersOnlyToken()}";
         var definition = ListenerFixtures.Definition() with { Id = digitFirstId };
 
         // Act
@@ -51,7 +51,7 @@ public sealed class ListenerCatalogTests
     public void Validate_IdWithASpace_Throws()
     {
         // Arrange
-        var spacedId = $"{Generated.LowercaseToken(4)} {Generated.LowercaseToken(4)}";
+        var spacedId = $"{Generated.NewLettersOnlyToken()} {Generated.NewLettersOnlyToken()}";
         var definition = ListenerFixtures.Definition() with { Id = spacedId };
 
         // Act

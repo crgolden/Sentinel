@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.IdentityModel.Tokens.Jwt;
 using System.Net;
 using Anthropic;
 using Azure.Identity;
@@ -14,6 +15,7 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using OpenTelemetry.Instrumentation.AspNetCore;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
@@ -77,7 +79,7 @@ try
                     [elasticsearchNode],
                     elasticsearchSinkOptions =>
                     {
-                        elasticsearchSinkOptions.DataStream = new DataStreamName("logs", "app", nameof(Sentinel));
+                        elasticsearchSinkOptions.DataStream = new DataStreamName(HostingConstants.LogDataStreamType, HostingConstants.LogDataStreamDataSet, nameof(Sentinel));
                         elasticsearchSinkOptions.BootstrapMethod = BootstrapMethod.Failure;
                         elasticsearchSinkOptions.TextFormatting.MapCustom = (ecsDocument, _) =>
                         {
@@ -89,13 +91,13 @@ try
                     transportConfiguration => transportConfiguration.Authentication(new BasicAuthentication(elasticsearchUsername, elasticsearchPassword))))
             .AddOpenTelemetry()
             .ConfigureResource(resourceBuilder => resourceBuilder
-                .AddService(applicationName, null, typeof(Program).Assembly.GetName().Version?.ToString() ?? "0.0.0")
+                .AddService(applicationName, null, typeof(Program).Assembly.GetName().Version?.ToString() ?? HostingConstants.UnversionedServiceVersion)
                 .AddAttributes(new Dictionary<string, object>
                 {
-                    ["deployment.environment"] = builder.Environment.EnvironmentName.ToLowerInvariant(),
+                    [HostingConstants.DeploymentEnvironmentAttribute] = builder.Environment.EnvironmentName.ToLowerInvariant(),
                 }))
             .WithMetrics(meterProviderBuilder => meterProviderBuilder
-                .AddMeter("Microsoft.AspNetCore.Hosting")
+                .AddMeter(HostingConstants.AspNetCoreHostingMeter)
                 .AddMeter(Telemetry.Metrics.MeterName)
                 .AddRuntimeInstrumentation()
                 .AddOtlpExporter(o => o.Endpoint = alloyEndpoint))
@@ -168,7 +170,7 @@ try
         .AddClientCredentialsTokenManagement()
         .AddClient(ListenerHttpClientNames.TokenClient, client =>
         {
-            client.TokenEndpoint = new Uri(oidcAuthority, "connect/token");
+            client.TokenEndpoint = new Uri(oidcAuthority, HostingConstants.TokenEndpointPath);
             client.ClientId = ClientId.Parse(sentinelClientId);
             client.ClientSecret = ClientSecret.Parse(sentinelClientSecret);
             client.Scope = Scope.Parse(listenerScope);
@@ -200,13 +202,13 @@ try
             options.Authority = oidcAuthority.ToString();
             options.ClientId = sentinelClientId;
             options.ClientSecret = sentinelClientSecret;
-            options.ResponseType = "code";
+            options.ResponseType = OpenIdConnectResponseType.Code;
             options.SaveTokens = false;
             options.GetClaimsFromUserInfoEndpoint = true;
             options.MapInboundClaims = false;
             options.Scope.Add(AuthorizationPolicies.SentinelIdentityScope);
             options.ClaimActions.MapJsonKey(AuthorizationPolicies.RoleClaimType, AuthorizationPolicies.RoleClaimType);
-            options.TokenValidationParameters.NameClaimType = AuthorizationPolicies.SubjectClaimType;
+            options.TokenValidationParameters.NameClaimType = JwtRegisteredClaimNames.Sub;
             options.TokenValidationParameters.RoleClaimType = AuthorizationPolicies.RoleClaimType;
         }).Services
         .AddAuthorizationBuilder()
@@ -233,18 +235,23 @@ try
     }
     else
     {
-        app.UseExceptionHandler("/error", createScopeForErrors: true);
+        app.UseExceptionHandler(EndpointRoutes.Error, createScopeForErrors: true);
         app.UseHsts();
     }
 
     app.UseHttpsRedirection();
     app.UseAuthentication();
+    app.Use((context, next) =>
+    {
+        CallerTrace.Tag(Activity.Current, context.User);
+        return next(context);
+    });
     app.UseAuthorization();
     app.UseAntiforgery();
     app.MapHealthChecks(EndpointRoutes.Health, new HealthCheckOptions { Predicate = _ => false }).DisableHttpMetrics().AllowAnonymous();
     app.MapGet(EndpointRoutes.Ping, () => Results.Ok()).DisableHttpMetrics().AllowAnonymous();
-    app.MapPost("/logout", () => Results.SignOut(
-            new AuthenticationProperties { RedirectUri = "/" },
+    app.MapPost(EndpointRoutes.Logout, () => Results.SignOut(
+            new AuthenticationProperties { RedirectUri = EndpointRoutes.Root },
             [CookieAuthenticationDefaults.AuthenticationScheme, OpenIdConnectDefaults.AuthenticationScheme]))
         .RequireAuthorization();
     app.MapStaticAssets();
@@ -255,7 +262,7 @@ try
 }
 catch (Exception ex) when (ex is not HostAbortedException)
 {
-    Log.Fatal(ex, "Application terminated unexpectedly");
+    Log.Fatal(ex, HostingConstants.FatalShutdownMessage);
 }
 finally
 {

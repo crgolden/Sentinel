@@ -8,7 +8,7 @@ using Sentinel.Dispatch;
 public sealed class DispatchQueueTests
 {
     private readonly DispatchQueue _queue = new(Options.Create(new DispatchOptions(Generated.NewCount(), Generated.NewCount(), Generated.NewCount())));
-    private readonly ConversationKey _conversation = new(Generated.NewUserId(), Generated.LowercaseToken(8));
+    private readonly ConversationKey _conversation = new(Generated.NewUserId(), Generated.NewLettersOnlyToken());
 
     [Fact]
     public async Task EnqueueAsync_MakesTheCommandReadable()

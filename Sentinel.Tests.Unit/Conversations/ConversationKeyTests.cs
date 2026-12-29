@@ -25,7 +25,7 @@ public sealed class ConversationKeyTests
     public void IsOrchestrator_ListenerTarget_ReturnsFalse()
     {
         // Arrange
-        var key = new ConversationKey(Generated.NewUserId(), Generated.LowercaseToken(8));
+        var key = new ConversationKey(Generated.NewUserId(), Generated.NewLettersOnlyToken());
 
         // Act
         var actual = key.IsOrchestrator;
@@ -38,7 +38,7 @@ public sealed class ConversationKeyTests
     public void ToString_JoinsTheOperatorAndTarget()
     {
         // Arrange
-        var key = new ConversationKey(Generated.NewUserId(), Generated.LowercaseToken(8));
+        var key = new ConversationKey(Generated.NewUserId(), Generated.NewLettersOnlyToken());
 
         // Act
         var actual = key.ToString();
@@ -51,8 +51,8 @@ public sealed class ConversationKeyTests
     public void RedisKeys_AreScopedUnderThePrefix()
     {
         // Arrange
-        var key = new ConversationKey(Generated.NewUserId(), Generated.LowercaseToken(8));
-        var listenerId = Generated.LowercaseToken(8);
+        var key = new ConversationKey(Generated.NewUserId(), Generated.NewLettersOnlyToken());
+        var listenerId = Generated.NewLettersOnlyToken();
 
         // Act
         string[] keys = [RedisKeys.Transcript(key), RedisKeys.Session(key), RedisKeys.Run(key), RedisKeys.Approvals(key.OperatorId), RedisKeys.Feed(listenerId, FeedKind.Board), RedisKeys.ActiveRuns, RedisKeys.Audit];
@@ -65,7 +65,7 @@ public sealed class ConversationKeyTests
     public void RedisKeysFeed_ListenerAndKind_AreJoinedUnderTheFeedsSegment()
     {
         // Arrange
-        var listenerId = Generated.LowercaseToken(8);
+        var listenerId = Generated.NewLettersOnlyToken();
 
         // Act
         var feedKey = RedisKeys.Feed(listenerId, FeedKind.Board);

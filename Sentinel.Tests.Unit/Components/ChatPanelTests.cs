@@ -12,7 +12,7 @@ using Sentinel.Tests.Unit.TestSupport;
 public sealed class ChatPanelTests : IDisposable
 {
     private readonly ComponentHarness _harness = new();
-    private readonly ConversationKey _conversation = new(Generated.NewUserId(), Generated.LowercaseToken(8));
+    private readonly ConversationKey _conversation = new(Generated.NewUserId(), Generated.NewLettersOnlyToken());
 
     [Fact]
     public void Render_ExistingTranscript_ShowsEveryEntryAndTheRunState()

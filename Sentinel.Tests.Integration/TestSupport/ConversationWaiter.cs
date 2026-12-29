@@ -5,6 +5,8 @@ using Sentinel.Dispatch;
 
 public sealed class ConversationWaiter : IDisposable
 {
+    private const int RunningUpdatesBeforeTheTaskIsKnown = 1;
+
     private readonly TaskCompletionSource<RunState> _settled = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly TaskCompletionSource _taskKnown = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly IDisposable _subscription;
@@ -23,7 +25,7 @@ public sealed class ConversationWaiter : IDisposable
     {
         switch (conversationEvent)
         {
-            case { Kind: ConversationEventKind.RunStateChanged, State: RunState.Running } when Interlocked.Increment(ref _runningUpdates) > 1:
+            case { Kind: ConversationEventKind.RunStateChanged, State: RunState.Running } when Interlocked.Increment(ref _runningUpdates) > RunningUpdatesBeforeTheTaskIsKnown:
                 _taskKnown.TrySetResult();
                 break;
             case { Kind: ConversationEventKind.RunStateChanged, State: { } state } when state != RunState.Running:

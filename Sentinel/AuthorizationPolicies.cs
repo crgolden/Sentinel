@@ -7,8 +7,6 @@ internal static class AuthorizationPolicies
 {
     internal const string Operator = nameof(Operator);
 
-    internal const string SubjectClaimType = JwtRegisteredClaimNames.Sub;
-
     internal const string RoleClaimType = "role";
 
     internal const string OperatorRole = "sentinel.operator";
@@ -16,7 +14,7 @@ internal static class AuthorizationPolicies
     internal const string SentinelIdentityScope = "sentinel";
 
     internal static Guid? OperatorId(ClaimsPrincipal principal) =>
-        Guid.TryParse(principal.FindFirst(SubjectClaimType)?.Value, out var operatorId) ? operatorId : null;
+        Guid.TryParse(principal.FindFirst(JwtRegisteredClaimNames.Sub)?.Value, out var operatorId) ? operatorId : null;
 
     internal static bool IsOperator(ClaimsPrincipal principal) =>
         OperatorId(principal) is not null && principal.HasClaim(RoleClaimType, OperatorRole);

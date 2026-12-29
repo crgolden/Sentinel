@@ -6,5 +6,7 @@ public static class PageRoutes
 
     public const string Logout = "logout";
 
-    public static string Listener(string listenerId) => $"listeners/{listenerId}";
+    public const string ListenersPrefix = "listeners/";
+
+    public static string Listener(string listenerId) => $"{ListenersPrefix}{listenerId}";
 }

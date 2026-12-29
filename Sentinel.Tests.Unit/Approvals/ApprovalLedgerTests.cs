@@ -23,7 +23,7 @@ public sealed class ApprovalLedgerTests
     public async Task RecordAsync_WritesAnEntryStampedNow()
     {
         // Arrange
-        var conversation = new ConversationKey(Generated.NewUserId(), Generated.LowercaseToken(8));
+        var conversation = new ConversationKey(Generated.NewUserId(), Generated.NewLettersOnlyToken());
         var expected = new AuditEntry(_timeProvider.GetUtcNow(), conversation.OperatorId, AuditAction.MessageDispatched, conversation.TargetId, null, null);
         _auditLog.Setup(log => log.RecordAsync(expected)).Returns(Task.CompletedTask);
 

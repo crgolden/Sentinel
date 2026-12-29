@@ -10,10 +10,10 @@ public sealed class ListenerRegistryTests
     public void Listeners_OrdersTheMasterFirstThenPinnedThenByName()
     {
         // Arrange
-        var tool = ListenerFixtures.Definition() with { DisplayName = Generated.NewTokenFromSecondHalfOfAlphabet(8) };
+        var tool = ListenerFixtures.Definition() with { DisplayName = Generated.NewTokenFromSecondHalfOfAlphabet(Generated.NewCount()) };
         var pinned = ListenerFixtures.Definition(pinned: true);
         var master = ListenerFixtures.Definition(ListenerKind.Master);
-        var other = ListenerFixtures.Definition() with { DisplayName = Generated.NewTokenFromFirstHalfOfAlphabet(8) };
+        var other = ListenerFixtures.Definition() with { DisplayName = Generated.NewTokenFromFirstHalfOfAlphabet(Generated.NewCount()) };
         var registry = new ListenerRegistry([tool, pinned, master, other]);
 
         // Act
@@ -42,15 +42,15 @@ public sealed class ListenerRegistryTests
         // Arrange
         var definition = ListenerFixtures.Definition();
         var registry = new ListenerRegistry([definition]);
-        var raised = 0;
-        registry.Changed += () => raised++;
+        List<string> raised = [];
+        registry.Changed += () => raised.Add(nameof(registry.Changed));
         var online = ListenerFixtures.Online(definition);
 
         // Act
         registry.Update(online);
 
         // Assert
-        Assert.Equal(1, raised);
+        Assert.Single(raised);
         Assert.Same(online, registry.Find(definition.Id));
     }
 
@@ -62,14 +62,14 @@ public sealed class ListenerRegistryTests
         var registry = new ListenerRegistry([definition]);
         var online = ListenerFixtures.Online(definition);
         registry.Update(online);
-        var raised = 0;
-        registry.Changed += () => raised++;
+        List<string> raised = [];
+        registry.Changed += () => raised.Add(nameof(registry.Changed));
 
         // Act
         registry.Update(online with { LastCheckedAt = Generated.NewUtcTimestamp() });
 
         // Assert
-        Assert.Equal(0, raised);
+        Assert.Empty(raised);
     }
 
     [Fact]
@@ -89,10 +89,11 @@ public sealed class ListenerRegistryTests
     public void Find_UnconfiguredId_ReturnsNull()
     {
         // Arrange
-        var registry = new ListenerRegistry([ListenerFixtures.Definition()]);
+        var definition = ListenerFixtures.Definition();
+        var registry = new ListenerRegistry([definition]);
 
         // Act
-        var snapshot = registry.Find(Generated.LowercaseToken(9));
+        var snapshot = registry.Find(Generated.NewTokenOtherThan(definition.Id));
 
         // Assert
         Assert.Null(snapshot);

@@ -24,7 +24,7 @@ public sealed class ListenerRunner(
     public async Task<ListenerTurnResult> RunAsync(DispatchCommand command, CancellationToken cancellationToken)
     {
         var key = command.Conversation;
-        using var activity = telemetry.StartActivity("sentinel.listener.turn");
+        using var activity = telemetry.StartActivity(Telemetry.Metrics.ListenerTurnActivityName);
         activity?.SetTag(Telemetry.Metrics.ListenerTagName, key.TargetId);
         using var conversationLock = await locks.AcquireAsync(key, cancellationToken);
         if (agentProvider.GetAgent(key.TargetId) is not A2AAgent agent)

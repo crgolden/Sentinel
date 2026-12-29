@@ -6,6 +6,8 @@ using Sentinel.Listeners;
 
 public sealed class FeedClient(IHttpClientFactory httpClientFactory, IOptions<FeedRefreshOptions> options) : IFeedClient
 {
+    private const int OverflowProbeBytes = 1;
+
     public static Uri FeedUri(Uri baseAddress, FeedKind kind)
     {
         var root = baseAddress.AbsoluteUri.EndsWith('/', StringComparison.Ordinal) ? baseAddress : new Uri($"{baseAddress.AbsoluteUri}/", UriKind.Absolute);
@@ -26,7 +28,7 @@ public sealed class FeedClient(IHttpClientFactory httpClientFactory, IOptions<Fe
         response.EnsureSuccessStatusCode();
         await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
         var limit = options.Value.MaxFeedBytes;
-        var buffer = new byte[limit + 1];
+        var buffer = new byte[limit + OverflowProbeBytes];
         var total = 0;
         int read;
         while ((read = await stream.ReadAsync(buffer.AsMemory(total, buffer.Length - total), cancellationToken)) > 0)
