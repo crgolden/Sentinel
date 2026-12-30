@@ -6,6 +6,12 @@ internal static class IntegrationConstants
 
     internal const int TestDatabase = 1;
 
+    internal const string TestDatabaseSuffix = "_test";
+
+    internal const string RecordExtension = ".json";
+
+    internal const long BeforeAnyChange = 0;
+
     internal const string OperatorHeader = "X-Integration-Operator";
 
     internal const string RoleHeader = "X-Integration-Role";

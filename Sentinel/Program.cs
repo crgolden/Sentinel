@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using System.IdentityModel.Tokens.Jwt;
 using System.Net;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using Anthropic;
 using Azure.Identity;
 using Duende.AccessTokenManagement;
@@ -10,12 +12,14 @@ using Elastic.Serilog.Sinks;
 using Elastic.Transport;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
+using Npgsql;
 using OpenTelemetry.Instrumentation.AspNetCore;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
@@ -30,6 +34,7 @@ using Sentinel.Health;
 using Sentinel.Listeners;
 using Sentinel.Logging;
 using Sentinel.Orchestrator;
+using Sentinel.Sessions;
 using Serilog;
 using Shared.Extensions;
 using StackExchange.Redis;
@@ -43,7 +48,9 @@ try
     string sentinelClientId = builder.Configuration.GetRequired<string>(SettingKeys.SentinelClientId),
         sentinelClientSecret = builder.Configuration.GetRequired<string>(SettingKeys.SentinelClientSecret),
         listenerScope = builder.Configuration.GetRequired<string>(SettingKeys.ListenerScope),
-        anthropicApiKey = builder.Configuration.GetRequired<string>(SettingKeys.AnthropicApiKey);
+        anthropicApiKey = builder.Configuration.GetRequired<string>(SettingKeys.AnthropicApiKey),
+        databaseConnection = builder.Configuration.GetRequired<string>(SettingKeys.SentinelDatabaseConnection);
+    var machineClients = builder.Configuration.GetSection(SettingKeys.MachineClients).Get<List<string>>() ?? [];
     var redisOptions = new ConfigurationOptions
     {
         Ssl = builder.Configuration.GetRequired<bool>(SettingKeys.RedisSsl),
@@ -107,6 +114,7 @@ try
                 .AddAspNetCoreInstrumentation()
                 .AddHttpClientInstrumentation()
                 .AddRedisInstrumentation()
+                .AddNpgsql()
                 .AddOtlpExporter(o => o.Endpoint = alloyEndpoint))
             .Services
             .AddDataProtection()
@@ -139,6 +147,16 @@ try
         .AddSingleton<Telemetry>()
         .AddSingleton<IConnectionMultiplexer>(_ => ConnectionMultiplexer.Connect(redisOptions))
         .AddSingleton(serviceProvider => serviceProvider.GetRequiredService<IConnectionMultiplexer>().GetDatabase(redisDatabase))
+        .AddSingleton(_ => NpgsqlDataSource.Create(databaseConnection))
+        .AddSingleton<PostgresSessionStore>()
+        .AddSingleton<IMachineSessionStore>(serviceProvider => serviceProvider.GetRequiredService<PostgresSessionStore>())
+        .AddSingleton<IOperatorSessionStore>(serviceProvider => serviceProvider.GetRequiredService<PostgresSessionStore>())
+        .ConfigureHttpJsonOptions(options =>
+        {
+            options.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.KebabCaseLower));
+            options.SerializerOptions.RespectNullableAnnotations = true;
+            options.SerializerOptions.RespectRequiredConstructorParameters = true;
+        })
         .AddSingleton(new ListenerRegistry(listeners))
         .AddSingleton<IListenerDirectory>(serviceProvider => serviceProvider.GetRequiredService<ListenerRegistry>())
         .AddSingleton<IAgentCardSource, A2AAgentCardSource>()
@@ -210,9 +228,19 @@ try
             options.ClaimActions.MapJsonKey(AuthorizationPolicies.RoleClaimType, AuthorizationPolicies.RoleClaimType);
             options.TokenValidationParameters.NameClaimType = JwtRegisteredClaimNames.Sub;
             options.TokenValidationParameters.RoleClaimType = AuthorizationPolicies.RoleClaimType;
+        })
+        .AddJwtBearer(options =>
+        {
+            options.Authority = oidcAuthority.ToString();
+            options.TokenValidationParameters.ValidateAudience = false;
+            options.MapInboundClaims = false;
         }).Services
         .AddAuthorizationBuilder()
-        .AddPolicy(AuthorizationPolicies.Operator, policy => policy.RequireAuthenticatedUser().RequireAssertion(context => AuthorizationPolicies.IsOperator(context.User)));
+        .AddPolicy(AuthorizationPolicies.Operator, policy => policy.RequireAuthenticatedUser().RequireAssertion(context => AuthorizationPolicies.IsOperator(context.User)))
+        .AddPolicy(AuthorizationPolicies.Sessions, policy => policy
+            .AddAuthenticationSchemes(JwtBearerDefaults.AuthenticationScheme)
+            .RequireAuthenticatedUser()
+            .RequireAssertion(context => AuthorizationPolicies.IsMachine(context.User, machineClients)));
 
     var app = builder.Build();
     app.UseSerilogRequestLogging(options =>
@@ -254,6 +282,7 @@ try
             new AuthenticationProperties { RedirectUri = EndpointRoutes.Root },
             [CookieAuthenticationDefaults.AuthenticationScheme, OpenIdConnectDefaults.AuthenticationScheme]))
         .RequireAuthorization();
+    app.MapSessionEndpoints();
     app.MapStaticAssets();
     app.MapRazorComponents<App>()
         .AddInteractiveServerRenderMode()

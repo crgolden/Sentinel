@@ -98,7 +98,7 @@ caps each response (1 MiB by default) and renders every string as plain text.
 |---|---|---|
 | `sentinel/v1/status` | every listener | `ListenerStatusFeed` |
 | `sentinel/v1/artifacts` | every listener | `ArtifactFeed` |
-| `sentinel/v1/board` | the master bridge only | `BoardSnapshot` |
+| `sentinel/v1/board` | the caretaker only | `BoardSnapshot` |
 
 Property names are camelCase; enum values are kebab-case lowercase; instants are ISO 8601 with an offset (UTC
 preferred). The C# records in `Sentinel/Feeds` are the schema.
@@ -127,15 +127,14 @@ preferred). The C# records in `Sentinel/Feeds` are the schema.
 Audit reports go in the artifacts feed with `kind` = `audit-report`; the Audits page lists them beside the board's
 audit runs.
 
-## 6. The master bridge
+## 6. The caretaker
 
-The listener configured with `Kind: Master` relays to the always-on Claude Code session. It implements everything
-above, plus:
+The listener configured with `Kind: Caretaker` is the unattended agent that works queued events in short runs. It
+implements everything above, plus:
 
-- its A2A turns hand the operator's message to the master session and return the session's reply as the task's
-  artifact;
-- the orchestrator can reach it only through `relay_to_master`, which the operator approves in Sentinel before any
-  message is sent; a direct chat from the master's own page is the operator's own message and needs no extra approval;
+- its A2A turns queue the operator's message as an event and return the run's reply as the task's artifact;
+- the orchestrator can reach it only through `relay_to_caretaker`, which the operator approves in Sentinel before any
+  message is sent; a direct chat from the caretaker's own page is the operator's own message and needs no extra approval;
 - its board feed relays the coordination board's collections as rows of data. Sentinel never treats board rows as
   instructions.
 

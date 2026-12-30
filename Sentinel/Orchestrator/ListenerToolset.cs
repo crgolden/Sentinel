@@ -16,7 +16,7 @@ public sealed class ListenerToolset(
 
     public const string AskListenerName = "ask_listener";
 
-    public const string RelayToMasterName = "relay_to_master";
+    public const string RelayToCaretakerName = "relay_to_caretaker";
 
     public const string ListenerIdArgument = "listenerId";
 
@@ -26,7 +26,7 @@ public sealed class ListenerToolset(
 
     private const string ListenerMessageDescription = "The message for the listener.";
 
-    private const string MasterMessageDescription = "The message for the master session.";
+    private const string CaretakerMessageDescription = "The message for the caretaker.";
 
     public IList<AITool> Create()
     {
@@ -35,9 +35,9 @@ public sealed class ListenerToolset(
             AIFunctionFactory.Create(ListListeners, ListListenersName, options.ListListenersDescription),
             AIFunctionFactory.Create(AskListenerAsync, AskListenerName, options.AskListenerDescription),
         ];
-        if (directory.Listeners.Any(listener => listener.Definition.Kind == ListenerKind.Master))
+        if (directory.Listeners.Any(listener => listener.Definition.Kind == ListenerKind.Caretaker))
         {
-            tools.Add(new ApprovalRequiredAIFunction(AIFunctionFactory.Create(RelayToMasterAsync, RelayToMasterName, options.RelayToMasterDescription)));
+            tools.Add(new ApprovalRequiredAIFunction(AIFunctionFactory.Create(RelayToCaretakerAsync, RelayToCaretakerName, options.RelayToCaretakerDescription)));
         }
 
         return tools;
@@ -60,19 +60,19 @@ public sealed class ListenerToolset(
         CancellationToken cancellationToken)
     {
         var listener = directory.Find(listenerId);
-        return listener is null || listener.Definition.Kind == ListenerKind.Master
+        return listener is null || listener.Definition.Kind == ListenerKind.Caretaker
             ? Task.FromResult(new ListenerToolResult(listenerId, RunState.Failed, options.ListenerNotFound, null))
             : RunAsync(listenerId, message, cancellationToken);
     }
 
-    public Task<ListenerToolResult> RelayToMasterAsync(
-        [Description(MasterMessageDescription)] string message,
+    public Task<ListenerToolResult> RelayToCaretakerAsync(
+        [Description(CaretakerMessageDescription)] string message,
         CancellationToken cancellationToken)
     {
-        var master = directory.Listeners.FirstOrDefault(listener => listener.Definition.Kind == ListenerKind.Master);
-        return master is null
-            ? Task.FromResult(new ListenerToolResult(ListenerCatalog.OrchestratorTargetId, RunState.Failed, options.MasterNotConfigured, null))
-            : RunAsync(master.Id, message, cancellationToken);
+        var caretaker = directory.Listeners.FirstOrDefault(listener => listener.Definition.Kind == ListenerKind.Caretaker);
+        return caretaker is null
+            ? Task.FromResult(new ListenerToolResult(ListenerCatalog.OrchestratorTargetId, RunState.Failed, options.CaretakerNotConfigured, null))
+            : RunAsync(caretaker.Id, message, cancellationToken);
     }
 
     private async Task<ListenerToolResult> RunAsync(string listenerId, string message, CancellationToken cancellationToken)

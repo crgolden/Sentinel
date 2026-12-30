@@ -5,6 +5,7 @@ using Sentinel.Components.Shared;
 using Sentinel.Conversations;
 using Sentinel.Feeds;
 using Sentinel.Listeners;
+using Sentinel.Sessions;
 using Sentinel.Tests.Unit.TestSupport;
 
 [Trait("Category", "Unit")]
@@ -54,6 +55,58 @@ public sealed class DisplayMapperTests
     }
 
     [Theory]
+    [InlineData(ItemState.Open, DisplayMapper.Warning)]
+    [InlineData(ItemState.Done, DisplayMapper.Success)]
+    [InlineData(ItemState.Dropped, DisplayMapper.Neutral)]
+    public void ItemState_MapsToBadge(ItemState state, string badge)
+    {
+        // Act
+        var actual = DisplayMapper.BadgeClass(state);
+
+        // Assert
+        Assert.Equal(badge, actual);
+    }
+
+    [Fact]
+    public void Commit_Ready_IsLabeledReady()
+    {
+        // Arrange
+        var commit = SessionFixtures.Commit();
+
+        // Act
+        string[] actual = [DisplayMapper.Label(commit), DisplayMapper.BadgeClass(commit)];
+
+        // Assert
+        Assert.Equal([DisplayMapper.CommitReadyLabel, DisplayMapper.Success], actual);
+    }
+
+    [Fact]
+    public void Commit_NotReady_IsLabeledNotReady()
+    {
+        // Arrange
+        var commit = SessionFixtures.Commit() with { Ready = false };
+
+        // Act
+        string[] actual = [DisplayMapper.Label(commit), DisplayMapper.BadgeClass(commit)];
+
+        // Assert
+        Assert.Equal([DisplayMapper.CommitNotReadyLabel, DisplayMapper.Neutral], actual);
+    }
+
+    [Fact]
+    public void Commit_Landed_IsLabeledCommitted()
+    {
+        // Arrange
+        var commit = SessionFixtures.Commit() with { LandedAt = Generated.NewUtcTimestamp() };
+
+        // Act
+        string[] actual = [DisplayMapper.Label(commit), DisplayMapper.BadgeClass(commit)];
+
+        // Assert
+        Assert.Equal([DisplayMapper.CommittedLabel, DisplayMapper.Neutral], actual);
+    }
+
+    [Theory]
     [InlineData(ApprovalRisk.High, DisplayMapper.Danger)]
     [InlineData(ApprovalRisk.Low, DisplayMapper.Warning)]
     public void ApprovalRisk_MapsToBadge(ApprovalRisk risk, string badge)
@@ -83,10 +136,10 @@ public sealed class DisplayMapperTests
     }
 
     [Fact]
-    public void BorderClass_MasterBridge_IsPrimary()
+    public void BorderClass_Caretaker_IsPrimary()
     {
         // Arrange
-        var snapshot = ListenerFixtures.Offline(ListenerFixtures.Definition(ListenerKind.Master));
+        var snapshot = ListenerFixtures.Offline(ListenerFixtures.Definition(ListenerKind.Caretaker));
 
         // Act
         var actual = DisplayMapper.BorderClass(snapshot);

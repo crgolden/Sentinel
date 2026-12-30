@@ -7,9 +7,9 @@
             <StatusBadge State="snapshot.State" Id="@DisplayMapper.ElementId(ElementIds.ListenerState, snapshot.Id)" />
         </div>
         <div class="card-body">
-            @if (snapshot.Definition.Kind == ListenerKind.Master)
+            @if (snapshot.Definition.Kind == ListenerKind.Caretaker)
             {
-                <p class="mb-2"><span class="badge bg-primary" id="@DisplayMapper.ElementId(ElementIds.ListenerMaster, snapshot.Id)">Master session</span></p>
+                <p class="mb-2"><span class="badge bg-primary" id="@DisplayMapper.ElementId(ElementIds.ListenerCaretaker, snapshot.Id)">Caretaker</span></p>
             }
             @if (snapshot.Card is { } card)
             {

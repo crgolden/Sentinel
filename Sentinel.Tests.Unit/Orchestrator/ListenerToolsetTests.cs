@@ -20,21 +20,21 @@ public sealed class ListenerToolsetTests
     public ListenerToolsetTests() => _toolset = new ListenerToolset(_directory.Object, _runner.Object, _options, _origin);
 
     [Fact]
-    public void Create_WithAMasterBridge_IncludesTheApprovalGatedRelay()
+    public void Create_WithACaretaker_IncludesTheApprovalGatedRelay()
     {
         // Arrange
-        _directory.Setup(directory => directory.Listeners).Returns([ListenerFixtures.Online(ListenerFixtures.Definition(ListenerKind.Master))]);
+        _directory.Setup(directory => directory.Listeners).Returns([ListenerFixtures.Online(ListenerFixtures.Definition(ListenerKind.Caretaker))]);
 
         // Act
         var tools = _toolset.Create();
 
         // Assert
-        Assert.Equal([ListenerToolset.ListListenersName, ListenerToolset.AskListenerName, ListenerToolset.RelayToMasterName], tools.Select(tool => tool.Name));
-        Assert.IsType<ApprovalRequiredAIFunction>(Assert.Single(tools, tool => string.Equals(tool.Name, ListenerToolset.RelayToMasterName, StringComparison.Ordinal)));
+        Assert.Equal([ListenerToolset.ListListenersName, ListenerToolset.AskListenerName, ListenerToolset.RelayToCaretakerName], tools.Select(tool => tool.Name));
+        Assert.IsType<ApprovalRequiredAIFunction>(Assert.Single(tools, tool => string.Equals(tool.Name, ListenerToolset.RelayToCaretakerName, StringComparison.Ordinal)));
     }
 
     [Fact]
-    public void Create_WithoutAMasterBridge_LeavesOutTheRelay()
+    public void Create_WithoutACaretaker_LeavesOutTheRelay()
     {
         // Arrange
         _directory.Setup(directory => directory.Listeners).Returns([ListenerFixtures.Online(ListenerFixtures.Definition())]);
@@ -50,8 +50,8 @@ public sealed class ListenerToolsetTests
     public void Create_NeverExposesAnApprovalDecision()
     {
         // Arrange
-        IReadOnlyList<string> nonDecisionToolNames = [ListenerToolset.ListListenersName, ListenerToolset.AskListenerName, ListenerToolset.RelayToMasterName];
-        _directory.Setup(directory => directory.Listeners).Returns([ListenerFixtures.Online(ListenerFixtures.Definition(ListenerKind.Master))]);
+        IReadOnlyList<string> nonDecisionToolNames = [ListenerToolset.ListListenersName, ListenerToolset.AskListenerName, ListenerToolset.RelayToCaretakerName];
+        _directory.Setup(directory => directory.Listeners).Returns([ListenerFixtures.Online(ListenerFixtures.Definition(ListenerKind.Caretaker))]);
 
         // Act
         var tools = _toolset.Create();
@@ -64,14 +64,14 @@ public sealed class ListenerToolsetTests
     public void Create_ArgumentConstants_MatchTheFunctionSchemaParameterNames()
     {
         // Arrange
-        _directory.Setup(directory => directory.Listeners).Returns([ListenerFixtures.Online(ListenerFixtures.Definition(ListenerKind.Master))]);
+        _directory.Setup(directory => directory.Listeners).Returns([ListenerFixtures.Online(ListenerFixtures.Definition(ListenerKind.Caretaker))]);
 
         // Act
         var tools = _toolset.Create();
 
         // Assert
         Assert.Equal([ListenerToolset.ListenerIdArgument, ListenerToolset.MessageArgument], ParameterNames(tools, ListenerToolset.AskListenerName));
-        Assert.Equal([ListenerToolset.MessageArgument], ParameterNames(tools, ListenerToolset.RelayToMasterName));
+        Assert.Equal([ListenerToolset.MessageArgument], ParameterNames(tools, ListenerToolset.RelayToCaretakerName));
     }
 
     [Fact]
@@ -105,14 +105,14 @@ public sealed class ListenerToolsetTests
     }
 
     [Fact]
-    public async Task AskListenerAsync_MasterBridge_IsRefusedSoTheRelayStaysApprovalGated()
+    public async Task AskListenerAsync_Caretaker_IsRefusedSoTheRelayStaysApprovalGated()
     {
         // Arrange
-        var master = ListenerFixtures.Online(ListenerFixtures.Definition(ListenerKind.Master));
-        _directory.Setup(directory => directory.Find(master.Id)).Returns(master);
+        var caretaker = ListenerFixtures.Online(ListenerFixtures.Definition(ListenerKind.Caretaker));
+        _directory.Setup(directory => directory.Find(caretaker.Id)).Returns(caretaker);
 
         // Act
-        var result = await _toolset.AskListenerAsync(master.Id, Generated.NewMessageText(), TestContext.Current.CancellationToken);
+        var result = await _toolset.AskListenerAsync(caretaker.Id, Generated.NewMessageText(), TestContext.Current.CancellationToken);
 
         // Assert
         Assert.Equal(RunState.Failed, result.Status);
@@ -137,34 +137,34 @@ public sealed class ListenerToolsetTests
     }
 
     [Fact]
-    public async Task RelayToMasterAsync_NoMaster_ReportsIt()
+    public async Task RelayToCaretakerAsync_NoCaretaker_ReportsIt()
     {
         // Arrange
         _directory.Setup(directory => directory.Listeners).Returns([]);
 
         // Act
-        var result = await _toolset.RelayToMasterAsync(Generated.NewMessageText(), TestContext.Current.CancellationToken);
+        var result = await _toolset.RelayToCaretakerAsync(Generated.NewMessageText(), TestContext.Current.CancellationToken);
 
         // Assert
-        Assert.Equal(_options.MasterNotConfigured, result.Text);
+        Assert.Equal(_options.CaretakerNotConfigured, result.Text);
     }
 
     [Fact]
-    public async Task RelayToMasterAsync_Master_RunsATurnOnTheMasterBridge()
+    public async Task RelayToCaretakerAsync_Caretaker_RunsATurnOnTheCaretaker()
     {
         // Arrange
-        var master = ListenerFixtures.Online(ListenerFixtures.Definition(ListenerKind.Master));
+        var caretaker = ListenerFixtures.Online(ListenerFixtures.Definition(ListenerKind.Caretaker));
         var message = Generated.NewMessageText();
         var approval = ApprovalFixtures.Pending();
-        _directory.Setup(directory => directory.Listeners).Returns([master]);
-        _runner.Setup(runner => runner.RunAsync(DispatchCommand.Message(new ConversationKey(_origin.OperatorId, master.Id), message, _origin), It.IsAny<CancellationToken>()))
+        _directory.Setup(directory => directory.Listeners).Returns([caretaker]);
+        _runner.Setup(runner => runner.RunAsync(DispatchCommand.Message(new ConversationKey(_origin.OperatorId, caretaker.Id), message, _origin), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new ListenerTurnResult(RunState.AwaitingApproval, null, approval));
 
         // Act
-        var result = await _toolset.RelayToMasterAsync(message, TestContext.Current.CancellationToken);
+        var result = await _toolset.RelayToCaretakerAsync(message, TestContext.Current.CancellationToken);
 
         // Assert
-        Assert.Equal(new ListenerToolResult(master.Id, RunState.AwaitingApproval, null, approval.Id), result);
+        Assert.Equal(new ListenerToolResult(caretaker.Id, RunState.AwaitingApproval, null, approval.Id), result);
     }
 
     private static IEnumerable<string> ParameterNames(IList<AITool> tools, string toolName) =>

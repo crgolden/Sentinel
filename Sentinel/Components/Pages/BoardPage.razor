@@ -8,7 +8,7 @@
 <h1 class="h3 mb-3">Coordination board</h1>
 @if (Board is not { } board)
 {
-    <p class="text-muted" id="board-none">The master bridge has not published the coordination board.</p>
+    <p class="text-muted" id="board-none">The caretaker has not published the coordination board.</p>
 }
 else
 {
@@ -70,7 +70,7 @@ else
 
     protected override async Task OnOperatorReadyAsync()
     {
-        var master = Directory.Listeners.FirstOrDefault(listener => listener.Definition.Kind == ListenerKind.Master);
-        Board = master is null ? null : await Feeds.GetBoardAsync(master.Id);
+        var caretaker = Directory.Listeners.FirstOrDefault(listener => listener.Definition.Kind == ListenerKind.Caretaker);
+        Board = caretaker is null ? null : await Feeds.GetBoardAsync(caretaker.Id);
     }
 }

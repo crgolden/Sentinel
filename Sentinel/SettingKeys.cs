@@ -22,6 +22,10 @@ public static class SettingKeys
 
     public const string RedisDatabase = "RedisDatabase";
 
+    public const string SentinelDatabaseConnection = "SentinelDatabaseConnection";
+
+    public const string MachineClients = "MachineClients";
+
     public const string Listeners = "Listeners";
 
     public const string KeepaliveIntervalMinutes = "KeepaliveIntervalMinutes";

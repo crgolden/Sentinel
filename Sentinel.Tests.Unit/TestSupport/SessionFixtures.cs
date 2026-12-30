@@ -1,0 +1,57 @@
+namespace Sentinel.Tests.Unit.TestSupport;
+
+using System.Text.Json;
+using Sentinel.Sessions;
+
+internal static class SessionFixtures
+{
+    internal static SessionSummary Summary() => new(
+        Generated.NewLettersOnlyToken(),
+        Generated.NewLettersOnlyToken(),
+        Generated.NewMessageText(),
+        Generated.NewUtcTimestamp(),
+        Generated.NewUtcTimestamp(),
+        null,
+        Generated.NewCount(),
+        Generated.NewCount());
+
+    internal static SessionDetail Detail(params SessionQuestion[] questions) => new(Summary(), questions, [Item()], [Ask()], [LogEntry()], [Commit()]);
+
+    internal static SessionQuestion Question() => new(
+        Generated.NewLettersOnlyToken(),
+        Generated.NewLettersOnlyToken(),
+        Generated.NewMessageText(),
+        Generated.NewMessageText(),
+        Generated.NewMessageText(),
+        [Generated.NewDisplayName()],
+        Generated.NewMessageText(),
+        Generated.NewUtcTimestamp(),
+        null,
+        null,
+        null,
+        null);
+
+    internal static CommitMessage Commit() => new(
+        Generated.NewLettersOnlyToken(),
+        Generated.NewLettersOnlyToken(),
+        Generated.NewMessageText(),
+        true,
+        JsonSerializer.SerializeToElement(Array.Empty<string>()),
+        Generated.NewUtcTimestamp(),
+        null);
+
+    internal static SessionUpload Upload() => new(Generated.NewMessageText(), Generated.NewUtcTimestamp(), Generated.NewUtcTimestamp(), null);
+
+    private static SessionItem Item() => new(
+        Generated.NewLettersOnlyToken(),
+        null,
+        Generated.NewMessageText(),
+        ItemState.Open,
+        null,
+        JsonSerializer.SerializeToElement(Array.Empty<string>()),
+        Generated.NewUtcTimestamp());
+
+    private static SessionAsk Ask() => new(Generated.NewLettersOnlyToken(), Generated.NewUserId(), Generated.NewMessageText(), Generated.NewUtcTimestamp(), null, null);
+
+    private static LogEntry LogEntry() => new(Generated.NewLettersOnlyToken(), Generated.NewUtcTimestamp(), Generated.NewMessageText(), Generated.NewMessageText());
+}

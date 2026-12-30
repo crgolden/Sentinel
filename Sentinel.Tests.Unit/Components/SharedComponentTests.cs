@@ -29,10 +29,10 @@ public sealed class SharedComponentTests : IDisposable
     }
 
     [Fact]
-    public void ListenerTile_OnlineMasterWithStatus_ShowsTheCardMasterBadgeAndHealth()
+    public void ListenerTile_OnlineCaretakerWithStatus_ShowsTheCardCaretakerBadgeAndHealth()
     {
         // Arrange
-        var definition = ListenerFixtures.Definition(ListenerKind.Master);
+        var definition = ListenerFixtures.Definition(ListenerKind.Caretaker);
         var description = Generated.NewMessageText();
         var card = ListenerFixtures.Card(definition.BaseAddress);
         card.Description = description;
@@ -44,7 +44,7 @@ public sealed class SharedComponentTests : IDisposable
 
         // Assert
         Assert.Contains(description, cut.Find($"#{DisplayMapper.ElementId(ElementIds.ListenerTile, snapshot.Id)}").TextContent, StringComparison.Ordinal);
-        Assert.NotNull(cut.Find($"#{DisplayMapper.ElementId(ElementIds.ListenerMaster, snapshot.Id)}"));
+        Assert.NotNull(cut.Find($"#{DisplayMapper.ElementId(ElementIds.ListenerCaretaker, snapshot.Id)}"));
         Assert.Equal(nameof(ListenerHealth.Unhealthy), cut.Find($"#{DisplayMapper.ElementId(ElementIds.ListenerHealthBadge, snapshot.Id)}").TextContent);
         Assert.Equal(PageRoutes.Listener(snapshot.Id), cut.Find($"#{DisplayMapper.ElementId(ElementIds.ListenerOpen, snapshot.Id)}").GetAttribute(AttributeNames.Href));
     }

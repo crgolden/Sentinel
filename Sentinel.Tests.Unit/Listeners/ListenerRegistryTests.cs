@@ -7,20 +7,20 @@ using Sentinel.Tests.Unit.TestSupport;
 public sealed class ListenerRegistryTests
 {
     [Fact]
-    public void Listeners_OrdersTheMasterFirstThenPinnedThenByName()
+    public void Listeners_OrdersTheCaretakerFirstThenPinnedThenByName()
     {
         // Arrange
         var tool = ListenerFixtures.Definition() with { DisplayName = Generated.NewTokenFromSecondHalfOfAlphabet(Generated.NewCount()) };
         var pinned = ListenerFixtures.Definition(pinned: true);
-        var master = ListenerFixtures.Definition(ListenerKind.Master);
+        var caretaker = ListenerFixtures.Definition(ListenerKind.Caretaker);
         var other = ListenerFixtures.Definition() with { DisplayName = Generated.NewTokenFromFirstHalfOfAlphabet(Generated.NewCount()) };
-        var registry = new ListenerRegistry([tool, pinned, master, other]);
+        var registry = new ListenerRegistry([tool, pinned, caretaker, other]);
 
         // Act
         var ordered = registry.Listeners;
 
         // Assert
-        Assert.Equal([master.Id, pinned.Id, other.Id, tool.Id], ordered.Select(snapshot => snapshot.Id));
+        Assert.Equal([caretaker.Id, pinned.Id, other.Id, tool.Id], ordered.Select(snapshot => snapshot.Id));
     }
 
     [Fact]

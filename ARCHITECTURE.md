@@ -6,7 +6,8 @@ One ASP.NET Core app, `Sentinel`, serves a Blazor Server operator portal. It kee
 listeners, refreshes each one's A2A agent card and published feeds on a timer, and turns operator messages into A2A
 turns run by a background worker. A Claude orchestrator agent can ask listeners on the operator's behalf through tools.
 Anything a listener or the orchestrator wants to do that needs a human waits as a pending approval until the operator
-decides. Redis holds every piece of state that must outlive a browser tab or a restart.
+decides. Machines that run agents upload their sessions, and the operator answers them from a page. Redis holds the
+conversation state that must outlive a browser tab or a restart; PostgreSQL holds the agent sessions.
 
 ## Codemap
 
@@ -18,13 +19,16 @@ decides. Redis holds every piece of state that must outlive a browser tab or a r
 | `Sentinel/Conversations` | `ConversationKey` (operator + target), transcript and run records, `RedisConversationStore`, `SessionPolicy`, `ConversationLocks` |
 | `Sentinel/Dispatch` | `DispatchQueue` and `DispatchWorker` (runs outside the circuit), `ListenerRunner` (one A2A turn), `ListenerUpdateClassifier` (task state and approval requests from raw A2A events), `ConversationJournal` and `ConversationEventHub` (write to Redis, then publish) |
 | `Sentinel/Approvals` | the approval contract, `ApprovalService` (the only place a decision is made), `ApprovalLedger`, `RedisApprovalStore`, `RedisAuditLog` |
-| `Sentinel/Orchestrator` | `OrchestratorAgentFactory` (a `ChatClientAgent` over Claude), `ListenerToolset` (`list_listeners`, `ask_listener`, the approval-gated `relay_to_master`), `OrchestratorRunner` |
+| `Sentinel/Orchestrator` | `OrchestratorAgentFactory` (a `ChatClientAgent` over Claude), `ListenerToolset` (`list_listeners`, `ask_listener`, the approval-gated `relay_to_caretaker`), `OrchestratorRunner` |
+| `Sentinel/Sessions` | agent sessions: the upload contract, `SessionEndpoints` (the machines' API), `PostgresSessionStore` with its SQL in `SessionSql`; an agent session is not a conversation, which is the operator talking to a listener |
+| `Sentinel.Machine` | the service each machine runs: `SessionSync` (one pass: upload changed records, restore missing ones, fetch the operator's answers), `SessionFiles` (the records folder), `SessionApi`, `SessionSyncService` (the timer and the status file) |
+| `Sentinel.Migrations` | the numbered SQL migrations and `MigrationRunner`, which applies each once, in name order, under an advisory lock |
 | `Sentinel/Health` | `RedisHealthCheck` (registered, not part of `/health`), `KeepaliveService` |
 | `Sentinel/Components` | `App`, `Routes`, `MainLayout`, the pages and the shared components; `DisplayMapper` holds every display decision |
 | `Sentinel.Tests.Unit`, `Sentinel.Tests.Integration` | the two test tiers ([TESTING.md](TESTING.md)) |
 | `.github/workflows/main_crgolden-sentinel.yml` | build, inspect, test, analyze and deploy |
 | `NuGet.Config`, `.config/dotnet-tools.json`, `global.json`, `coverage.settings.xml` | package sources (`Shared` from GitHub Packages), pinned tools, the SDK, integration coverage settings |
-| `gate.ps1`, `gate.steps.psd1`, `scripts/gate/` | the maintainers' local gate: its entry point, its step list and the script that holds Redis open around the integration tier (README.md, "Gate") |
+| `gate.ps1`, `gate.steps.psd1`, `scripts/gate/` | the maintainers' local gate: its entry point, its step list and the scripts that hold Redis and PostgreSQL open around the integration tier (README.md, "Gate") |
 
 ## Data flow of one turn
 
@@ -43,6 +47,18 @@ decides. Redis holds every piece of state that must outlive a browser tab or a r
 
 - **Only the UI decides an approval.** `ApprovalService.DecideAsync` is called from the approvals page and nowhere
   else; no tool the orchestrator sees can approve anything, and a unit test asserts the toolset's names.
+- **Only the operator answers a question.** The upload contract has no answer field and refuses unknown members; the pages
+  write answers through `IOperatorSessionStore`, which the API never uses.
+- **A machine token opens only the sessions API.** The `Sessions` policy names the bearer scheme, the `sessions` scope and
+  the configured `MachineClients`; pages accept only the cookie.
+- **An upload never deletes.** A row missing from it is kept, and an answered question can no longer be changed or
+  withdrawn.
+- **A machine never misses an answer.** Every operator write takes the next number from the one row in
+  `operator_changes`, so writes are ordered and a machine asks only for what came after its last number.
+- **The machine service never reads what a record means.** It sends the file as it is and stores what the API returns, so
+  whatever writes the records and the API agree on the shape without it. It never overwrites a record: an agent's tools
+  write those, and the service only creates one that is missing.
+- **The machine service writes a file only for a session it has uploaded**, so an id in a response never names a path.
 - **Listener and feed content is data.** It is rendered as encoded text, never as `MarkupString`, and board or feed
   content is never put into the orchestrator's context.
 - **Listener addresses come from configuration, never from a card.** A card whose interface URLs leave the configured
@@ -52,8 +68,8 @@ decides. Redis holds every piece of state that must outlive a browser tab or a r
   the same context, because the Agent Framework A2A host rejects `ReferenceTaskIds`.
 - **Runs belong to the worker, not the circuit.** A turn keeps going when the tab closes; on startup the worker resumes
   a run that holds a continuation token and marks the rest `Interrupted`.
-- **The master bridge is reached only through `relay_to_master`**, which needs the operator's approval;
-  `ask_listener` refuses the master.
+- **The caretaker is reached only through `relay_to_caretaker`**, which needs the operator's approval;
+  `ask_listener` refuses the caretaker.
 - **`/health` reports only this app.** It answers exactly `Healthy`, the contract the fleet's health dashboard checks,
   and does not include Redis or any listener.
 - **Prose is configuration.** The orchestrator's instructions, tool descriptions and the text Sentinel writes into
@@ -62,7 +78,8 @@ decides. Redis holds every piece of state that must outlive a browser tab or a r
 ## Boundaries
 
 - Sentinel calls the listeners (A2A, agent cards, feeds), the identity provider (sign-in and listener tokens), the
-  Anthropic API (orchestrator only) and Redis. Nothing calls Sentinel but the operator's browser and the keepalive.
+  Anthropic API (orchestrator only), Redis and PostgreSQL. Only the operator's browser, the configured machines and the
+  keepalive call Sentinel.
 - Listeners trust a token for the `listeners` scope; Sentinel adds the operator's id as `sentinel.operator` request
   metadata so a listener can audit who asked.
 

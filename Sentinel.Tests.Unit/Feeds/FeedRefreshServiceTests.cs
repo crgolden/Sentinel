@@ -26,10 +26,10 @@ public sealed class FeedRefreshServiceTests : IDisposable
             _telemetry.Telemetry);
 
     [Fact]
-    public void KindsFor_Master_IncludesTheBoard()
+    public void KindsFor_Caretaker_IncludesTheBoard()
     {
         // Act
-        var kinds = FeedRefreshService.KindsFor(ListenerKind.Master);
+        var kinds = FeedRefreshService.KindsFor(ListenerKind.Caretaker);
 
         // Assert
         Assert.Equal([FeedKind.Status, FeedKind.Artifacts, FeedKind.Board], kinds);

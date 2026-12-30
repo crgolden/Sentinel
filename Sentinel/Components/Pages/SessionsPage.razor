@@ -1,0 +1,39 @@
+@page "/sessions"
+@inherits OperatorComponentBase
+@inject IOperatorSessionStore Store
+
+<PageTitle>Sessions</PageTitle>
+
+<h1 class="h3 mb-3" id="sessions-title">Agent sessions</h1>
+@if (Sessions.Count == 0)
+{
+    <p class="text-muted" id="sessions-empty">No agent session has reported yet.</p>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-hover align-middle" id="sessions-table">
+            <thead>
+                <tr><th>Goal</th><th>Machine</th><th>Open items</th><th>Open questions</th><th>Last seen</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var session in Sessions)
+                {
+                    <tr id="@DisplayMapper.ElementId(ElementIds.SessionRow, session.Id)">
+                        <td><a href="@PageRoutes.Session(session.Id)" id="@DisplayMapper.ElementId(ElementIds.SessionLink, session.Id)">@(session.Goal ?? session.Id)</a></td>
+                        <td>@session.MachineId</td>
+                        <td>@session.OpenItems</td>
+                        <td>@session.OpenQuestions</td>
+                        <td class="small text-muted">@DisplayMapper.Timestamp(session.LastSeenAt)</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@code {
+    private IReadOnlyList<SessionSummary> Sessions { get; set; } = [];
+
+    protected override async Task OnOperatorReadyAsync() => Sessions = await Store.ListAsync(CancellationToken.None);
+}

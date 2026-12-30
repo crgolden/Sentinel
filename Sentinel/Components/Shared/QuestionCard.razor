@@ -1,0 +1,56 @@
+@if (Question is { } question)
+{
+    <div class="card mb-3 @(question.IsOpen ? "border-2 border-warning" : null)" id="@DisplayMapper.ElementId(ElementIds.Question, question.Id)">
+        <div class="card-header fw-semibold">@question.Question</div>
+        <div class="card-body">
+            <pre class="bg-body-tertiary border rounded p-2 small mb-2 text-wrap">@question.Context</pre>
+            <p class="mb-2"><span class="fw-semibold">Recommendation:</span> @question.Recommendation</p>
+            <p class="small text-muted mb-2">Asked @DisplayMapper.Timestamp(question.AskedAt). Only you can decide this: @question.Authority</p>
+            @if (question.IsOpen)
+            {
+                <div class="d-flex flex-wrap gap-2 mb-2">
+                    @foreach (var (index, option) in question.Options.Index())
+                    {
+                        <button type="button" class="btn btn-outline-primary btn-sm" id="@DisplayMapper.ElementId(DisplayMapper.ElementId(ElementIds.QuestionOption, question.Id), index)" @onclick="() => Answer = option">@option</button>
+                    }
+                </div>
+                <textarea class="form-control form-control-sm mb-2" rows="3" placeholder="Your answer" id="@DisplayMapper.ElementId(ElementIds.QuestionAnswer, question.Id)" @bind="Answer" @bind:event="oninput"></textarea>
+                <button type="button" class="btn btn-success btn-sm" id="@DisplayMapper.ElementId(ElementIds.QuestionSubmit, question.Id)" disabled="@(Busy || IsNullOrWhiteSpace(Answer))" @onclick="SubmitAsync">Send answer</button>
+            }
+            else if (question.Answer is { } answer)
+            {
+                <p class="mb-0"><span class="fw-semibold">Answered @DisplayMapper.Timestamp(question.AnsweredAt):</span> @answer</p>
+            }
+            else
+            {
+                <p class="mb-0 text-muted">Withdrawn @DisplayMapper.Timestamp(question.WithdrawnAt): @question.WithdrawnReason</p>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter]
+    [EditorRequired]
+    public SessionQuestion? Question { get; set; }
+
+    [Parameter]
+    [EditorRequired]
+    public EventCallback<QuestionAnswered> OnAnswered { get; set; }
+
+    private string? Answer { get; set; }
+
+    private bool Busy { get; set; }
+
+    private async Task SubmitAsync()
+    {
+        if (Question is not { } question || Answer is not { } answer || IsNullOrWhiteSpace(answer))
+        {
+            return;
+        }
+
+        Busy = true;
+        await OnAnswered.InvokeAsync(new QuestionAnswered(question.Id, answer.Trim()));
+        Busy = false;
+    }
+}

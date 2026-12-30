@@ -10,6 +10,7 @@ using Sentinel.Conversations;
 using Sentinel.Dispatch;
 using Sentinel.Feeds;
 using Sentinel.Listeners;
+using Sentinel.Sessions;
 
 internal sealed class ComponentHarness : IDisposable
 {
@@ -22,6 +23,7 @@ internal sealed class ComponentHarness : IDisposable
         Context.Services.AddSingleton(Reader.Object);
         Context.Services.AddSingleton(Queue.Object);
         Context.Services.AddSingleton(Audit.Object);
+        Context.Services.AddSingleton(Sessions.Object);
         Context.Services.AddSingleton<IConversationEvents>(Hub);
         var authorization = Context.AddAuthorization();
         authorization.SetAuthorized(Generated.NewDisplayName());
@@ -45,6 +47,8 @@ internal sealed class ComponentHarness : IDisposable
     internal Mock<IDispatchQueue> Queue { get; } = new(MockBehavior.Strict);
 
     internal Mock<IAuditReader> Audit { get; } = new(MockBehavior.Strict);
+
+    internal Mock<IOperatorSessionStore> Sessions { get; } = new(MockBehavior.Strict);
 
     internal ConversationEventHub Hub { get; } = new();
 

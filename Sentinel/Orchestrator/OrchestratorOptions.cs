@@ -6,6 +6,6 @@ public sealed record OrchestratorOptions(
     string Instructions,
     string ListListenersDescription,
     string AskListenerDescription,
-    string RelayToMasterDescription,
-    string MasterNotConfigured,
+    string RelayToCaretakerDescription,
+    string CaretakerNotConfigured,
     string ListenerNotFound);

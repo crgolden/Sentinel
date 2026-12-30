@@ -14,7 +14,7 @@ public sealed class OrchestratorRunnerTests
         var requestId = Generated.NewLettersOnlyToken();
         var argumentName = Generated.NewLettersOnlyToken();
         var argumentValue = Generated.NewMessageText();
-        var call = new FunctionCallContent(Generated.NewLettersOnlyToken(), ListenerToolset.RelayToMasterName, new Dictionary<string, object?> { [argumentName] = argumentValue });
+        var call = new FunctionCallContent(Generated.NewLettersOnlyToken(), ListenerToolset.RelayToCaretakerName, new Dictionary<string, object?> { [argumentName] = argumentValue });
 
         // Act
         var toolCall = OrchestratorRunner.ToolCallOf(new ToolApprovalRequestContent(requestId, call));
@@ -31,7 +31,7 @@ public sealed class OrchestratorRunnerTests
     {
         // Arrange
         var argumentName = Generated.NewLettersOnlyToken();
-        var call = new FunctionCallContent(Generated.NewLettersOnlyToken(), ListenerToolset.RelayToMasterName, new Dictionary<string, object?> { [argumentName] = Generated.NewMessageText() });
+        var call = new FunctionCallContent(Generated.NewLettersOnlyToken(), ListenerToolset.RelayToCaretakerName, new Dictionary<string, object?> { [argumentName] = Generated.NewMessageText() });
         var toolCall = OrchestratorRunner.ToolCallOf(new ToolApprovalRequestContent(Generated.NewLettersOnlyToken(), call));
         var reason = Generated.NewMessageText();
 

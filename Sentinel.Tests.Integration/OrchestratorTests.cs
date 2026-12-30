@@ -39,14 +39,14 @@ public sealed class OrchestratorTests(SentinelWebApplicationFactory factory)
     }
 
     [Fact]
-    public async Task Message_WhereTheModelRelaysToTheMaster_WaitsForTheOperatorThenRelays()
+    public async Task Message_WhereTheModelRelaysToTheCaretaker_WaitsForTheOperatorThenRelays()
     {
         await factory.Hosted<ListenerRefreshService>().RefreshAllAsync(TestContext.Current.CancellationToken);
         var operatorId = Generated.NewUserId();
         var conversation = ConversationKey.Orchestrator(operatorId);
         var relayed = Generated.NewMessageText();
         var answer = Generated.NewMessageText();
-        factory.ChatClient.CallTool(ListenerToolset.RelayToMasterName, new Dictionary<string, object?> { [ListenerToolset.MessageArgument] = relayed });
+        factory.ChatClient.CallTool(ListenerToolset.RelayToCaretakerName, new Dictionary<string, object?> { [ListenerToolset.MessageArgument] = relayed });
         using (var requestWaiter = factory.Wait(conversation))
         {
             await Queue.EnqueueAsync(DispatchCommand.Message(conversation, Generated.NewMessageText()), TestContext.Current.CancellationToken);
@@ -55,14 +55,14 @@ public sealed class OrchestratorTests(SentinelWebApplicationFactory factory)
 
         var pending = Assert.Single(await Approvals.GetPendingAsync(operatorId));
         Assert.Equal(ApprovalKind.OrchestratorTool, pending.Kind);
-        Assert.DoesNotContain(relayed, factory.MasterListener.Handler.ReceivedText);
+        Assert.DoesNotContain(relayed, factory.CaretakerListener.Handler.ReceivedText);
         factory.ChatClient.Reply(answer);
         using var decisionWaiter = factory.Wait(conversation);
 
         await Approvals.DecideAsync(operatorId, pending.Id, true, null, TestContext.Current.CancellationToken);
 
         Assert.Equal(RunState.Completed, await decisionWaiter.Settled);
-        Assert.Contains(relayed, factory.MasterListener.Handler.ReceivedText);
+        Assert.Contains(relayed, factory.CaretakerListener.Handler.ReceivedText);
         Assert.Equal(answer, (await Reader.GetTranscriptAsync(conversation))[^1].Text);
     }
 }

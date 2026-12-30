@@ -1,0 +1,115 @@
+namespace Sentinel.Sessions;
+
+internal static class SessionSql
+{
+    internal const string TouchMachine = """
+        INSERT INTO machines (id, last_seen_at) VALUES ($1, $2)
+        ON CONFLICT (id) DO UPDATE SET last_seen_at = EXCLUDED.last_seen_at
+        """;
+
+    internal const string UpsertSession = """
+        INSERT INTO agent_sessions (id, machine_id, goal, started_at, last_seen_at, ended_at) VALUES ($1, $2, $3, $4, $5, $6)
+        ON CONFLICT (id) DO UPDATE SET
+            machine_id = EXCLUDED.machine_id, goal = EXCLUDED.goal, last_seen_at = EXCLUDED.last_seen_at, ended_at = EXCLUDED.ended_at
+        """;
+
+    internal const string UpsertQuestion = """
+        INSERT INTO session_questions
+            (session_id, id, question, context, recommendation, options, authority, asked_at, withdrawn_at, withdrawn_reason, written_by)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+        ON CONFLICT (session_id, id) DO UPDATE SET
+            question = EXCLUDED.question, context = EXCLUDED.context, recommendation = EXCLUDED.recommendation, options = EXCLUDED.options,
+            authority = EXCLUDED.authority, withdrawn_at = EXCLUDED.withdrawn_at, withdrawn_reason = EXCLUDED.withdrawn_reason,
+            written_by = EXCLUDED.written_by
+        WHERE session_questions.answered_at IS NULL
+        """;
+
+    internal const string UpsertItem = """
+        INSERT INTO session_items (session_id, id, repository, summary, state, question_id, detail, updated_at, written_by)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+        ON CONFLICT (session_id, id) DO UPDATE SET
+            repository = EXCLUDED.repository, summary = EXCLUDED.summary, state = EXCLUDED.state, question_id = EXCLUDED.question_id,
+            detail = EXCLUDED.detail, updated_at = EXCLUDED.updated_at, written_by = EXCLUDED.written_by
+        """;
+
+    internal const string ReplyToAsk = """
+        UPDATE session_asks SET reply = $3, replied_at = $4, replied_from = $5
+        WHERE session_id = $1 AND id = $2 AND replied_at IS NULL
+        """;
+
+    internal const string UpsertLogEntry = """
+        INSERT INTO session_log_entries (session_id, id, logged_at, summary, evidence, written_by) VALUES ($1, $2, $3, $4, $5, $6)
+        ON CONFLICT (session_id, id) DO UPDATE SET
+            logged_at = EXCLUDED.logged_at, summary = EXCLUDED.summary, evidence = EXCLUDED.evidence, written_by = EXCLUDED.written_by
+        """;
+
+    internal const string UpsertCommitMessage = """
+        INSERT INTO session_commit_messages (session_id, id, repository, message, ready, detail, written_at, landed_at, written_by)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+        ON CONFLICT (session_id, id) DO UPDATE SET
+            repository = EXCLUDED.repository, message = EXCLUDED.message, ready = EXCLUDED.ready, detail = EXCLUDED.detail,
+            written_at = EXCLUDED.written_at, landed_at = EXCLUDED.landed_at, written_by = EXCLUDED.written_by
+        """;
+
+    internal const string Answer = """
+        WITH next AS (UPDATE operator_changes SET revision = revision + 1 RETURNING revision)
+        UPDATE session_questions SET answer = $3, answered_at = $4, answered_by = $5, revision = next.revision
+        FROM next
+        WHERE session_id = $1 AND id = $2 AND answered_at IS NULL AND withdrawn_at IS NULL
+        """;
+
+    internal const string Ask = """
+        WITH next AS (UPDATE operator_changes SET revision = revision + 1 RETURNING revision)
+        INSERT INTO session_asks (session_id, id, question, asked_at, asked_by, revision)
+        SELECT $1, $2, $3, $4, $5, next.revision FROM next
+        """;
+
+    internal const string Revision = "SELECT revision FROM operator_changes";
+
+    internal const string AnsweredSince = """
+        SELECT q.session_id, q.id, q.question, q.context, q.recommendation, q.options, q.authority, q.asked_at,
+            q.withdrawn_at, q.withdrawn_reason, q.answer, q.answered_at
+        FROM session_questions q JOIN agent_sessions s ON s.id = q.session_id
+        WHERE s.machine_id = $1 AND q.revision > $2 ORDER BY q.revision
+        """;
+
+    internal const string AskedSince = """
+        SELECT a.session_id, a.id, a.question, a.asked_at, a.reply, a.replied_at
+        FROM session_asks a JOIN agent_sessions s ON s.id = a.session_id
+        WHERE s.machine_id = $1 AND a.revision > $2 ORDER BY a.revision
+        """;
+
+    internal const string Summaries = """
+        SELECT s.id, s.machine_id, s.goal, s.started_at, s.last_seen_at, s.ended_at,
+            (SELECT count(*) FROM session_items i WHERE i.session_id = s.id AND i.state = 'open') AS open_items,
+            (SELECT count(*) FROM session_questions q WHERE q.session_id = s.id AND q.answered_at IS NULL AND q.withdrawn_at IS NULL) AS open_questions
+        FROM agent_sessions s
+        WHERE $1::text IS NULL OR s.id = $1
+        ORDER BY s.last_seen_at DESC
+        """;
+
+    internal const string Questions = """
+        SELECT session_id, id, question, context, recommendation, options, authority, asked_at,
+            withdrawn_at, withdrawn_reason, answer, answered_at
+        FROM session_questions WHERE session_id = $1 ORDER BY asked_at, id
+        """;
+
+    internal const string Items = """
+        SELECT id, repository, summary, state, question_id, detail, updated_at
+        FROM session_items WHERE session_id = $1 ORDER BY updated_at, id
+        """;
+
+    internal const string Asks = """
+        SELECT session_id, id, question, asked_at, reply, replied_at
+        FROM session_asks WHERE session_id = $1 ORDER BY asked_at, id
+        """;
+
+    internal const string LogEntries = """
+        SELECT id, logged_at, summary, evidence FROM session_log_entries WHERE session_id = $1 ORDER BY logged_at DESC, id
+        """;
+
+    internal const string CommitMessages = """
+        SELECT id, repository, message, ready, detail, written_at, landed_at
+        FROM session_commit_messages WHERE session_id = $1 ORDER BY written_at DESC, id
+        """;
+}

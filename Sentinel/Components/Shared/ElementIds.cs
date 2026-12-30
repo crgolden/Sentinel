@@ -32,7 +32,7 @@ public static class ElementIds
 
     public const string ListenerState = "listener-state";
 
-    public const string ListenerMaster = "listener-master";
+    public const string ListenerCaretaker = "listener-caretaker";
 
     public const string ListenerProblemText = "listener-problem";
 
@@ -47,4 +47,24 @@ public static class ElementIds
     public const string BoardGateRow = "board-gate-row";
 
     public const string AuditLogRow = "audit-log-row";
+
+    public const string SessionRow = "session-row";
+
+    public const string SessionLink = "session-link";
+
+    public const string Question = "question";
+
+    public const string QuestionOption = "question-option";
+
+    public const string QuestionAnswer = "question-answer";
+
+    public const string QuestionSubmit = "question-submit";
+
+    public const string SessionItemRow = "session-item-row";
+
+    public const string SessionAskRow = "session-ask-row";
+
+    public const string CommitMessageCard = "commit-message-card";
+
+    public const string LogEntryRow = "log-entry-row";
 }

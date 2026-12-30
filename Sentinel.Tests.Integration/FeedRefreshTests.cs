@@ -11,17 +11,17 @@ using Sentinel.Tests.Integration.TestSupport;
 public sealed class FeedRefreshTests(SentinelWebApplicationFactory factory)
 {
     [Fact]
-    public async Task RefreshAll_OnlineListeners_CachesStatusArtifactsAndTheMastersBoard()
+    public async Task RefreshAll_OnlineListeners_CachesStatusArtifactsAndTheCaretakersBoard()
     {
         await factory.Hosted<ListenerRefreshService>().RefreshAllAsync(TestContext.Current.CancellationToken);
 
         await factory.Hosted<FeedRefreshService>().RefreshAllAsync(TestContext.Current.CancellationToken);
 
         var reader = factory.Services.GetRequiredService<IFeedReader>();
-        var expectedStatus = JsonElement.Parse(factory.Feeds.Status).GetProperty("summary").GetString();
+        var expectedStatus = JsonElement.Parse(factory.Feeds.Status).GetProperty(SessionUploads.JsonName(nameof(ListenerStatusFeed.Summary))).GetString();
         Assert.Equal(expectedStatus, (await reader.GetStatusAsync(factory.ToolListenerId))?.Summary);
         Assert.Single((await reader.GetArtifactsAsync(factory.ToolListenerId))?.Items ?? []);
-        Assert.Single((await reader.GetBoardAsync(factory.MasterListenerId))?.Sessions ?? []);
+        Assert.Single((await reader.GetBoardAsync(factory.CaretakerListenerId))?.Sessions ?? []);
         Assert.Null(await reader.GetBoardAsync(factory.ToolListenerId));
     }
 

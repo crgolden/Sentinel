@@ -1,8 +1,8 @@
 # Testing
 
 The Sentinel suite uses xUnit v3 on Microsoft Testing Platform and has two tiers: **unit tests**, which need nothing
-outside the process, and **integration tests**, which run the whole app against a real Redis and in-process Agent
-Framework A2A listeners.
+outside the process, and **integration tests**, which run the whole app against a real Redis, a real PostgreSQL and
+in-process Agent Framework A2A listeners.
 
 Run every command from the repo root.
 
@@ -10,8 +10,8 @@ Run every command from the repo root.
 
 | Tier | Trait | Requires | Runs in CI | Floor |
 |------|-------|----------|------------|-------|
-| Unit | `Category=Unit` | Nothing | Every push and pull request | 202 |
-| Integration | `Category=Integration` | Redis with a password, on database 1 | Push to `main` and manual dispatch | 20 |
+| Unit | `Category=Unit` | Nothing | Every push and pull request | 242 |
+| Integration | `Category=Integration` | Redis with a password, on database 1; PostgreSQL | Push to `main` and manual dispatch | 36 |
 
 The floor is the number of tests the tier must execute; fewer executed is a failure.
 
@@ -38,26 +38,31 @@ dotnet build Sentinel.Tests.Unit --configuration Debug
 
 The tier runs under `Development`: `Sentinel/appsettings.Development.json` names the local Redis, and the
 `RedisPassword` User Secret (README.md, "Configuration") is its password, so only the database is overridden.
+`scripts/gate/Use-IntegrationPostgres.ps1` runs a command with a throwaway PostgreSQL cluster, started from the newest
+PostgreSQL under `Program Files` and removed afterwards. To use a server of your own, set `SentinelDatabaseConnection`.
 
 ```powershell
 $env:ASPNETCORE_ENVIRONMENT = "Development"
 $env:RedisDatabase = "1"
 dotnet build Sentinel.Tests.Integration --configuration Debug
-.\Sentinel.Tests.Integration\bin\Debug\net11.0\Sentinel.Tests.Integration.exe -trait "Category=Integration"
+pwsh -File scripts/gate/Use-IntegrationPostgres.ps1 .\Sentinel.Tests.Integration\bin\Debug\net11.0\Sentinel.Tests.Integration.exe -trait "Category=Integration"
 ```
 
 The factory refuses any `RedisDatabase` other than 1, and deletes every `sentinel:*` key in that database before and
-after the run. Nothing else outside the process is needed: no identity provider, no Anthropic key, no Azure
+after the run. It also refuses a PostgreSQL database whose name does not end in `_test`, and applies the migrations to
+the one it is given. Nothing else outside the process is needed: no identity provider, no Anthropic key, no Azure
 credentials.
 
 ## Test Infrastructure
 
 | Part | What it does |
 |---|---|
-| `SentinelWebApplicationFactory` | Boots `Program` with four configured listeners (online tool, online master, misconfigured, offline), supplies the client secret, the Anthropic key and the listener list through host configuration, swaps the Claude chat client for `ScriptedChatClient`, routes every named listener HTTP client through `HostRoutingHandler`, and replaces sign-in with `IntegrationAuthHandler` |
+| `SentinelWebApplicationFactory` | Boots `Program` with four configured listeners (online tool, online caretaker, misconfigured, offline), supplies the client secret, the Anthropic key and the listener list through host configuration, swaps the Claude chat client for `ScriptedChatClient`, routes every named listener HTTP client through `HostRoutingHandler`, and replaces sign-in with `IntegrationAuthHandler` |
 | `FakeListenerHost`, `FakeListenerHandler` | Real Agent Framework A2A hosts on `TestServer` (`AddA2AServer` in `ReturnTask` mode, `MapA2AHttpJson`, `MapA2AJsonRpc`, `MapWellKnownAgentCard`) with a custom `IAgentHandler`: echo replies, `approve:` messages that go to `input-required` with the approval data part, `slow:` messages that wait for cancellation, and the feed endpoints. They reject any request without the client-credentials token. This is the reference listener ([LISTENERS.md](LISTENERS.md)) |
 | `TokenEndpointHandler` | Answers the client-credentials token request, so the real `Duende.AccessTokenManagement` handler runs |
 | `IntegrationAuthHandler` | Signs a request in from the `X-Integration-Operator` and `X-Integration-Role` headers; without them the request is challenged with 401 |
+| `MachineTokens` | Signs machine access tokens with a key the bearer scheme is told to trust, so the real token validation and the `Sessions` policy run |
+| `MachineClients` | Hands the machine service HTTP clients that reach the app in process with a machine's token, so its sync runs against the real API and a temporary folder |
 | `ConversationWaiter` | Completes when a conversation's run leaves `Running`, from the in-process event hub |
 | `ScriptedChatClient` | Plays queued replies and tool calls to the orchestrator, so its real function-invocation and approval loop runs |
 
@@ -69,7 +74,7 @@ assertions), `TimerSignalingTimeProvider`, `StubHttpMessageHandler`, and the fix
 
 1. Unit tests run under `coverlet` (OpenCover, branch coverage) on every trigger.
 2. Integration tests run under `dotnet-coverage` (VS XML) against the self-hosted Redis named by `REDIS_HOST`, on
-   database `REDIS_DATABASE_TEST`, with TLS.
+   database `REDIS_DATABASE_TEST`, with TLS, and against a `postgres` service container.
 3. SonarCloud reads both reports; `Program.cs` and `gate.ps1` are excluded from coverage.
 
 ## Local SonarCloud analysis

@@ -2,6 +2,7 @@ namespace Sentinel.Tests.Integration.TestSupport;
 
 using System.Globalization;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.AI;
@@ -10,9 +11,11 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Http;
+using Npgsql;
 using Sentinel.Conversations;
 using Sentinel.Dispatch;
 using Sentinel.Listeners;
+using Sentinel.Migrations;
 using StackExchange.Redis;
 
 public sealed class SentinelWebApplicationFactory : WebApplicationFactory<Program>, IAsyncLifetime
@@ -23,7 +26,7 @@ public sealed class SentinelWebApplicationFactory : WebApplicationFactory<Progra
     private readonly string _accessToken;
     private readonly Uri _authority = new UriBuilder(Uri.UriSchemeHttps, Generated.NewHostname()).Uri;
     private FakeListenerHost? _toolListener;
-    private FakeListenerHost? _masterListener;
+    private FakeListenerHost? _caretakerListener;
     private FakeListenerHost? _misconfiguredListener;
     private bool _hostCreated;
 
@@ -36,7 +39,7 @@ public sealed class SentinelWebApplicationFactory : WebApplicationFactory<Progra
 
     public FakeListenerHost ToolListener => _toolListener ?? throw new InvalidOperationException("The fixture is not initialized.");
 
-    public FakeListenerHost MasterListener => _masterListener ?? throw new InvalidOperationException("The fixture is not initialized.");
+    public FakeListenerHost CaretakerListener => _caretakerListener ?? throw new InvalidOperationException("The fixture is not initialized.");
 
     public FakeListenerHost MisconfiguredListener => _misconfiguredListener ?? throw new InvalidOperationException("The fixture is not initialized.");
 
@@ -44,11 +47,17 @@ public sealed class SentinelWebApplicationFactory : WebApplicationFactory<Progra
 
     public string ToolListenerId { get; } = Generated.NewLettersOnlyToken();
 
-    public string MasterListenerId { get; } = Generated.NewLettersOnlyToken();
+    public string CaretakerListenerId { get; } = Generated.NewLettersOnlyToken();
 
     public string MisconfiguredListenerId { get; } = Generated.NewLettersOnlyToken();
 
     public string OfflineListenerId { get; } = Generated.NewLettersOnlyToken();
+
+    public string FirstMachine { get; } = Generated.NewLettersOnlyToken();
+
+    public string SecondMachine { get; } = Generated.NewLettersOnlyToken();
+
+    public MachineTokens MachineTokens { get; } = new();
 
     public FeedPayloads Feeds { get; } = FeedFixtures.Create();
 
@@ -57,17 +66,18 @@ public sealed class SentinelWebApplicationFactory : WebApplicationFactory<Progra
     public async ValueTask InitializeAsync()
     {
         var toolAddress = new UriBuilder(Uri.UriSchemeHttps, Generated.NewHostname()).Uri;
-        var masterAddress = new UriBuilder(Uri.UriSchemeHttps, Generated.NewHostname()).Uri;
+        var caretakerAddress = new UriBuilder(Uri.UriSchemeHttps, Generated.NewHostname()).Uri;
         var misconfiguredAddress = new UriBuilder(Uri.UriSchemeHttps, Generated.NewHostname()).Uri;
         var foreignInterfaceAddress = new UriBuilder(Uri.UriSchemeHttps, Generated.NewHostname()).Uri;
         _toolListener = await FakeListenerHost.StartAsync(ToolListenerId, toolAddress, _accessToken, toolAddress, Feeds);
-        _masterListener = await FakeListenerHost.StartAsync(MasterListenerId, masterAddress, _accessToken, masterAddress, Feeds);
+        _caretakerListener = await FakeListenerHost.StartAsync(CaretakerListenerId, caretakerAddress, _accessToken, caretakerAddress, Feeds);
         _misconfiguredListener = await FakeListenerHost.StartAsync(MisconfiguredListenerId, misconfiguredAddress, _accessToken, foreignInterfaceAddress, Feeds);
         _routing.Route(toolAddress, ToolListener.HttpHandler);
-        _routing.Route(masterAddress, MasterListener.HttpHandler);
+        _routing.Route(caretakerAddress, CaretakerListener.HttpHandler);
         _routing.Route(misconfiguredAddress, MisconfiguredListener.HttpHandler);
         _routing.Route(_authority, TokenEndpoint);
         await DeleteSentinelKeysAsync();
+        await MigrationRunner.ApplyAsync(Services.GetRequiredService<NpgsqlDataSource>(), TestContext.Current.CancellationToken);
     }
 
     public override async ValueTask DisposeAsync()
@@ -79,9 +89,10 @@ public sealed class SentinelWebApplicationFactory : WebApplicationFactory<Progra
 
         await base.DisposeAsync();
         await (_toolListener?.DisposeAsync() ?? ValueTask.CompletedTask);
-        await (_masterListener?.DisposeAsync() ?? ValueTask.CompletedTask);
+        await (_caretakerListener?.DisposeAsync() ?? ValueTask.CompletedTask);
         await (_misconfiguredListener?.DisposeAsync() ?? ValueTask.CompletedTask);
         _routing.Dispose();
+        MachineTokens.Dispose();
     }
 
     public ConversationWaiter Wait(ConversationKey conversation) =>
@@ -110,6 +121,14 @@ public sealed class SentinelWebApplicationFactory : WebApplicationFactory<Progra
                     $"The integration tier writes to the Redis database it is given, so it refuses '{database}': it must be the test database {IntegrationConstants.TestDatabase}.");
             }
 
+            var databaseName = new NpgsqlConnectionStringBuilder(context.Configuration[SettingKeys.SentinelDatabaseConnection]).Database;
+            if (databaseName?.EndsWith(IntegrationConstants.TestDatabaseSuffix, StringComparison.Ordinal) != true)
+            {
+                throw new InvalidOperationException(
+                    $"The integration tier writes to the PostgreSQL database it is given, so it refuses '{databaseName}': its name must end in '{IntegrationConstants.TestDatabaseSuffix}'.");
+            }
+
+            services.Configure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, MachineTokens.Trust);
             services.RemoveAll<IChatClient>();
             services.AddSingleton<IChatClient>(ChatClient);
             foreach (var name in new[] { ListenerHttpClientNames.Cards, ListenerHttpClientNames.Feeds, ListenerHttpClientNames.A2A, ListenerHttpClientNames.TokenClient })
@@ -151,10 +170,15 @@ public sealed class SentinelWebApplicationFactory : WebApplicationFactory<Progra
         (string Id, Uri BaseAddress, ListenerKind Kind)[] listeners =
         [
             (ToolListenerId, ToolListener.BaseAddress, ListenerKind.Tool),
-            (MasterListenerId, MasterListener.BaseAddress, ListenerKind.Master),
+            (CaretakerListenerId, CaretakerListener.BaseAddress, ListenerKind.Caretaker),
             (MisconfiguredListenerId, MisconfiguredListener.BaseAddress, ListenerKind.Tool),
             (OfflineListenerId, OfflineListenerAddress, ListenerKind.Tool),
         ];
+        foreach (var (index, machine) in new[] { FirstMachine, SecondMachine }.Index())
+        {
+            settings[ConfigurationPath.Combine(SettingKeys.MachineClients, index.ToString(CultureInfo.InvariantCulture))] = machine;
+        }
+
         foreach (var (index, listener) in listeners.Index())
         {
             AddListener(settings, index, listener.Id, listener.BaseAddress, listener.Kind);

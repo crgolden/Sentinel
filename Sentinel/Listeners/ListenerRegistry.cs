@@ -54,7 +54,7 @@ public sealed class ListenerRegistry : IListenerDirectory
     private static IReadOnlyList<ListenerSnapshot> Order(IEnumerable<ListenerSnapshot> snapshots) =>
     [
         .. snapshots
-            .OrderByDescending(snapshot => snapshot.Definition.Kind == ListenerKind.Master, Comparer<bool>.Default)
+            .OrderByDescending(snapshot => snapshot.Definition.Kind == ListenerKind.Caretaker, Comparer<bool>.Default)
             .ThenByDescending(snapshot => snapshot.Definition.Pinned, Comparer<bool>.Default)
             .ThenBy(snapshot => snapshot.Definition.DisplayName, StringComparer.Ordinal),
     ];

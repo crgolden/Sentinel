@@ -1,0 +1,20 @@
+{
+  "MachineOptions": {
+    "Scope": "sessions"
+  },
+  "SyncOptions": {
+    "RecordsFolder": "%LOCALAPPDATA%\\agent-sessions",
+    "IntervalSeconds": 10
+  },
+  "Logging": {
+    "LogLevel": {
+      "Default": "Warning"
+    },
+    "EventLog": {
+      "LogLevel": {
+        "Default": "None",
+        "Microsoft.Extensions.Hosting": "Warning"
+      }
+    }
+  }
+}

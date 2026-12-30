@@ -7,7 +7,7 @@
         Kind        = 'dotnet'
         Projects    = @('Sentinel.Tests.Unit', 'Sentinel.Tests.Integration')
         Environment = @{ 'Sentinel.Tests.Integration' = @{ ASPNETCORE_ENVIRONMENT = 'Development'; RedisDatabase = '1' } }
-        Wrap        = @{ 'Sentinel.Tests.Integration' = @('pwsh', '-NoProfile', '-File', 'scripts/gate/Use-IntegrationRedis.ps1') }
+        Wrap        = @{ 'Sentinel.Tests.Integration' = @('pwsh', '-NoProfile', '-File', 'scripts/gate/Use-IntegrationRedis.ps1', 'pwsh', '-NoProfile', '-File', 'scripts/gate/Use-IntegrationPostgres.ps1') }
     }
     Steps    = @(
         @{ Name = 'Install SonarQube Cloud scanner'; Tool = 'dotnet-sonarscanner'; Inputs = @('*') }
@@ -50,9 +50,9 @@
                 '--targetargs', 'test --project Sentinel.Tests.Unit --no-build --configuration Release -- --filter-trait Category=Unit --report-xunit-trx --report-xunit-trx-filename unit-tests.trx --results-directory=Sentinel.Tests.Unit/bin/Release/net11.0/TestResults',
                 '--format', 'opencover', '--output', 'coverage.opencover.xml', '--skipautoprops',
                 '--exclude-by-attribute', 'GeneratedCodeAttribute', '--exclude-by-file', '**/obj/**', '--exclude-by-file', '**/Program.cs',
-                '--does-not-return-attribute', 'DoesNotReturnAttribute', '--include', '[Sentinel]*'
+                '--does-not-return-attribute', 'DoesNotReturnAttribute', '--include', '[Sentinel]*', '--include', '[Sentinel.Machine]*'
             )
-            Check  = @{ Trx = 'Sentinel.Tests.Unit\bin\Release\net11.0\TestResults\unit-tests.trx'; Floor = 202 }
+            Check  = @{ Trx = 'Sentinel.Tests.Unit\bin\Release\net11.0\TestResults\unit-tests.trx'; Floor = 242 }
         }
         @{
             Name        = 'Run integration tests with coverage'
@@ -61,11 +61,11 @@
             Environment = @{ ASPNETCORE_ENVIRONMENT = 'Development'; RedisDatabase = '1' }
             Remove      = @('Sentinel.Tests.Integration\bin\Release\net11.0\TestResults\integration-tests.trx')
             Run         = @(
-                'pwsh', '-NoProfile', '-File', 'scripts/gate/Use-IntegrationRedis.ps1', 'dotnet-coverage', 'collect',
+                'pwsh', '-NoProfile', '-File', 'scripts/gate/Use-IntegrationRedis.ps1', 'pwsh', '-NoProfile', '-File', 'scripts/gate/Use-IntegrationPostgres.ps1', 'dotnet-coverage', 'collect',
                 'dotnet test --project Sentinel.Tests.Integration --no-build --configuration Release -- --filter-trait Category=Integration --report-xunit-trx --report-xunit-trx-filename integration-tests.trx --results-directory=Sentinel.Tests.Integration/bin/Release/net11.0/TestResults',
                 '-f', 'xml', '-o', 'coverage-integration.xml', '-s', 'coverage.settings.xml'
             )
-            Check       = @{ Trx = 'Sentinel.Tests.Integration\bin\Release\net11.0\TestResults\integration-tests.trx'; Floor = 20 }
+            Check       = @{ Trx = 'Sentinel.Tests.Integration\bin\Release\net11.0\TestResults\integration-tests.trx'; Floor = 36 }
         }
         @{ Name = 'dotnet publish'; Delivery = $true }
         @{
@@ -76,6 +76,7 @@
             Run    = @('dotnet-sonarscanner', 'end')
         }
         @{ Name = 'Fail on open Sonar issues'; Sonar = 'issues'; Needs = @('End Sonar analysis'); Inputs = @('*') }
+        @{ Name = 'Run database migrations'; Delivery = $true }
         @{ Name = 'Run the app on .NET 11'; Delivery = $true }
     )
 }

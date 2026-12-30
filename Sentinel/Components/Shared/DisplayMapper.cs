@@ -5,6 +5,7 @@ using Sentinel.Approvals;
 using Sentinel.Conversations;
 using Sentinel.Feeds;
 using Sentinel.Listeners;
+using Sentinel.Sessions;
 
 public static class DisplayMapper
 {
@@ -74,6 +75,16 @@ public static class DisplayMapper
 
     public const string CanceledLabel = "Canceled";
 
+    public const string AnswerSentMessage = "Answer sent.";
+
+    public const string QuestionClosedMessage = "That question was already closed, so nothing was sent.";
+
+    public const string CommittedLabel = "Committed";
+
+    public const string CommitReadyLabel = "Ready";
+
+    public const string CommitNotReadyLabel = "Not ready";
+
     public const string OperatorRoleLabel = "You";
 
     public const string AgentRoleLabel = "Agent";
@@ -106,9 +117,18 @@ public static class DisplayMapper
 
     public static string BadgeClass(ApprovalRisk risk) => risk == ApprovalRisk.High ? Danger : Warning;
 
+    public static string BadgeClass(ItemState state) => state switch
+    {
+        ItemState.Open => Warning,
+        ItemState.Done => Success,
+        _ => Neutral,
+    };
+
+    public static string BadgeClass(CommitMessage commit) => commit is { Ready: true, LandedAt: null } ? Success : Neutral;
+
     public static string BorderClass(ListenerSnapshot snapshot) => snapshot switch
     {
-        { Definition.Kind: ListenerKind.Master } => BorderPrimary,
+        { Definition.Kind: ListenerKind.Caretaker } => BorderPrimary,
         { State: ListenerState.Online } => BorderSuccess,
         { State: ListenerState.Offline } => BorderDanger,
         { State: ListenerState.Misconfigured } => BorderWarning,
@@ -156,6 +176,13 @@ public static class DisplayMapper
         TranscriptRole.Operator => OperatorRoleLabel,
         TranscriptRole.Agent => AgentRoleLabel,
         _ => SentinelRoleLabel,
+    };
+
+    public static string Label(CommitMessage commit) => commit switch
+    {
+        { LandedAt: not null } => CommittedLabel,
+        { Ready: true } => CommitReadyLabel,
+        _ => CommitNotReadyLabel,
     };
 
     public static string Timestamp(DateTimeOffset? at) =>

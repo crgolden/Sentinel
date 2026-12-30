@@ -44,6 +44,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="../Sentinel.Machine/Sentinel.Machine.csproj" />
     <ProjectReference Include="../Sentinel/Sentinel.csproj" />
   </ItemGroup>
 

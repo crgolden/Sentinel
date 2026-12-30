@@ -10,7 +10,7 @@ public sealed class ListenerCatalogTests
     public void Validate_DistinctHttpsListeners_ReturnsThem()
     {
         // Arrange
-        IReadOnlyList<ListenerDefinition> definitions = [ListenerFixtures.Definition(), ListenerFixtures.Definition(ListenerKind.Master)];
+        IReadOnlyList<ListenerDefinition> definitions = [ListenerFixtures.Definition(), ListenerFixtures.Definition(ListenerKind.Caretaker)];
 
         // Act
         var actual = ListenerCatalog.Validate(definitions);
@@ -101,10 +101,10 @@ public sealed class ListenerCatalogTests
     }
 
     [Fact]
-    public void Validate_TwoMasterBridges_Throws()
+    public void Validate_TwoCaretakers_Throws()
     {
         // Arrange
-        IReadOnlyList<ListenerDefinition> definitions = [ListenerFixtures.Definition(ListenerKind.Master), ListenerFixtures.Definition(ListenerKind.Master)];
+        IReadOnlyList<ListenerDefinition> definitions = [ListenerFixtures.Definition(ListenerKind.Caretaker), ListenerFixtures.Definition(ListenerKind.Caretaker)];
 
         // Act
         var exception = Record.Exception(() => ListenerCatalog.Validate(definitions));

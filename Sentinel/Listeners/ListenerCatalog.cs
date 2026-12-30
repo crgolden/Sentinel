@@ -10,7 +10,7 @@ public static partial class ListenerCatalog
 
     private const int MostPerId = 1;
 
-    private const int MostMasterBridges = 1;
+    private const int MostCaretakers = 1;
 
     public static IReadOnlyList<ListenerDefinition> Validate(IReadOnlyList<ListenerDefinition> definitions)
     {
@@ -33,9 +33,9 @@ public static partial class ListenerCatalog
             throw new InvalidOperationException($"Listener id '{duplicate.Key}' is configured more than once.");
         }
 
-        if (definitions.Count(definition => definition.Kind == ListenerKind.Master) > MostMasterBridges)
+        if (definitions.Count(definition => definition.Kind == ListenerKind.Caretaker) > MostCaretakers)
         {
-            throw new InvalidOperationException("At most one listener may be the master bridge.");
+            throw new InvalidOperationException("At most one listener may be the caretaker.");
         }
 
         return definitions;

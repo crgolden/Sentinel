@@ -12,6 +12,8 @@
     <File Path="README.md" />
     <File Path="TESTING.md" />
   </Folder>
+  <Project Path="Sentinel.Machine/Sentinel.Machine.csproj" />
+  <Project Path="Sentinel.Migrations/Sentinel.Migrations.csproj" />
   <Project Path="Sentinel.Tests.Integration/Sentinel.Tests.Integration.csproj" />
   <Project Path="Sentinel.Tests.Unit/Sentinel.Tests.Unit.csproj" />
   <Project Path="Sentinel/Sentinel.csproj" />

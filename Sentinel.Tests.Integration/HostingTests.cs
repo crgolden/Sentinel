@@ -63,6 +63,6 @@ public sealed class HostingTests(SentinelWebApplicationFactory factory)
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
         Assert.Contains(DisplayMapper.ElementId(ElementIds.ListenerTile, factory.ToolListenerId), body, StringComparison.Ordinal);
-        Assert.Contains(DisplayMapper.ElementId(ElementIds.ListenerTile, factory.MasterListenerId), body, StringComparison.Ordinal);
+        Assert.Contains(DisplayMapper.ElementId(ElementIds.ListenerTile, factory.CaretakerListenerId), body, StringComparison.Ordinal);
     }
 }

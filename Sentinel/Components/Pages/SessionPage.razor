@@ -1,0 +1,122 @@
+@page "/sessions/{SessionId}"
+@inherits OperatorComponentBase
+@inject IOperatorSessionStore Store
+
+<PageTitle>Session</PageTitle>
+
+@if (Session is not { } session)
+{
+    <h1 class="h4" id="session-missing">Unknown session</h1>
+    <p class="text-muted">No agent session with this id has reported.</p>
+}
+else
+{
+    <h1 class="h3 mb-1" id="session-goal">@(session.Summary.Goal ?? "No goal yet")</h1>
+    <p class="small text-muted" id="session-summary">@session.Summary.Id on @session.Summary.MachineId, last seen @DisplayMapper.Timestamp(session.Summary.LastSeenAt)</p>
+    @if (Message is { } message)
+    {
+        <div class="alert alert-info" id="session-message">@message</div>
+    }
+
+    <div class="row g-4">
+        <div class="col-lg-7">
+            <h2 class="h5">Waiting for you</h2>
+            @if (!session.Questions.Any(question => question.IsOpen))
+            {
+                <p class="text-muted" id="questions-empty">No question is open.</p>
+            }
+            @foreach (var question in session.Questions.Where(question => question.IsOpen))
+            {
+                <QuestionCard @key="question.Id" Question="question" OnAnswered="AnswerAsync" />
+            }
+
+            <h2 class="h5 mt-4">Ask this session</h2>
+            <textarea class="form-control mb-2" rows="2" placeholder="Your question or message" id="ask-text" @bind="Ask" @bind:event="oninput"></textarea>
+            <button type="button" class="btn btn-primary btn-sm mb-3" id="ask-submit" disabled="@IsNullOrWhiteSpace(Ask)" @onclick="AskAsync">Send</button>
+            @foreach (var ask in session.Asks)
+            {
+                <div class="card mb-2" id="@DisplayMapper.ElementId(ElementIds.SessionAskRow, ask.Id)">
+                    <div class="card-body">
+                        <p class="mb-1">@ask.Question</p>
+                        <p class="small text-muted mb-0">@(ask.Reply is { } reply ? $"Replied {DisplayMapper.Timestamp(ask.RepliedAt)}: {reply}" : $"Sent {DisplayMapper.Timestamp(ask.AskedAt)}, no reply yet")</p>
+                    </div>
+                </div>
+            }
+
+            <h2 class="h5 mt-4">Commit messages</h2>
+            @foreach (var commit in session.CommitMessages)
+            {
+                <div class="card mb-2" id="@DisplayMapper.ElementId(ElementIds.CommitMessageCard, commit.Id)">
+                    <div class="card-header d-flex justify-content-between">
+                        <span class="fw-semibold">@commit.Repository</span>
+                        <span class="badge @DisplayMapper.BadgeClass(commit)">@DisplayMapper.Label(commit)</span>
+                    </div>
+                    <div class="card-body"><pre class="mb-0 small text-wrap">@commit.Message</pre></div>
+                </div>
+            }
+        </div>
+        <div class="col-lg-5">
+            <h2 class="h5">Work</h2>
+            <ul class="list-group mb-4" id="session-items">
+                @foreach (var item in session.Items.OrderBy(item => item.State))
+                {
+                    <li class="list-group-item d-flex justify-content-between gap-3" id="@DisplayMapper.ElementId(ElementIds.SessionItemRow, item.Id)">
+                        <span>@item.Summary <span class="small text-muted">@item.Repository</span></span>
+                        <span class="badge align-self-start @DisplayMapper.BadgeClass(item.State)">@item.State</span>
+                    </li>
+                }
+            </ul>
+
+            <h2 class="h5">Done so far</h2>
+            <ul class="list-group mb-4" id="session-log">
+                @foreach (var entry in session.Log)
+                {
+                    <li class="list-group-item" id="@DisplayMapper.ElementId(ElementIds.LogEntryRow, entry.Id)">
+                        <p class="mb-1">@entry.Summary</p>
+                        <p class="small text-muted mb-0">@DisplayMapper.Timestamp(entry.LoggedAt). @entry.Evidence</p>
+                    </li>
+                }
+            </ul>
+
+            <h2 class="h5">Closed questions</h2>
+            @foreach (var question in session.Questions.Where(question => !question.IsOpen))
+            {
+                <QuestionCard @key="question.Id" Question="question" OnAnswered="AnswerAsync" />
+            }
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter]
+    public string SessionId { get; set; } = nameof(SessionId);
+
+    private SessionDetail? Session { get; set; }
+
+    private string? Ask { get; set; }
+
+    private string? Message { get; set; }
+
+    protected override Task OnOperatorReadyAsync() => LoadAsync();
+
+    private async Task LoadAsync() => Session = await Store.FindAsync(SessionId, CancellationToken.None);
+
+    private async Task AnswerAsync(QuestionAnswered answered)
+    {
+        var saved = await Store.AnswerAsync(OperatorId, SessionId, answered.QuestionId, answered.Answer, CancellationToken.None);
+        Message = saved ? DisplayMapper.AnswerSentMessage : DisplayMapper.QuestionClosedMessage;
+        await LoadAsync();
+    }
+
+    private async Task AskAsync()
+    {
+        if (Ask is not { } ask || IsNullOrWhiteSpace(ask))
+        {
+            return;
+        }
+
+        await Store.AskAsync(OperatorId, SessionId, ask.Trim(), CancellationToken.None);
+        Ask = null;
+        await LoadAsync();
+    }
+}

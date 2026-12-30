@@ -43,8 +43,8 @@ else
 
     protected override async Task OnOperatorReadyAsync()
     {
-        var master = Directory.Listeners.FirstOrDefault(listener => listener.Definition.Kind == ListenerKind.Master);
-        var board = master is null ? null : await Feeds.GetBoardAsync(master.Id);
+        var caretaker = Directory.Listeners.FirstOrDefault(listener => listener.Definition.Kind == ListenerKind.Caretaker);
+        var board = caretaker is null ? null : await Feeds.GetBoardAsync(caretaker.Id);
         Runs = [.. (board?.Audits ?? []).OrderByDescending(row => row.Run)];
         List<ArtifactItem> reports = [];
         foreach (var listener in Directory.Listeners)

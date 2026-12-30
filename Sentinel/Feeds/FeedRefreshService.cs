@@ -13,7 +13,7 @@ public sealed class FeedRefreshService(
     Telemetry telemetry) : BackgroundService
 {
     internal static IReadOnlyList<FeedKind> KindsFor(ListenerKind kind) =>
-        kind == ListenerKind.Master ? [FeedKind.Status, FeedKind.Artifacts, FeedKind.Board] : [FeedKind.Status, FeedKind.Artifacts];
+        kind == ListenerKind.Caretaker ? [FeedKind.Status, FeedKind.Artifacts, FeedKind.Board] : [FeedKind.Status, FeedKind.Artifacts];
 
     internal async Task RefreshAllAsync(CancellationToken cancellationToken)
     {
