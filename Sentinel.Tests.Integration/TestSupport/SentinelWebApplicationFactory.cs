@@ -1,6 +1,7 @@
 namespace Sentinel.Tests.Integration.TestSupport;
 
 using System.Globalization;
+using System.Security.Cryptography;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Hosting;
@@ -59,6 +60,8 @@ public sealed class SentinelWebApplicationFactory : WebApplicationFactory<Progra
 
     public MachineTokens MachineTokens { get; } = new();
 
+    public RSA SigningKey { get; } = RSA.Create(IntegrationConstants.SigningKeyBits);
+
     public FeedPayloads Feeds { get; } = FeedFixtures.Create();
 
     public TokenEndpointHandler TokenEndpoint { get; } = new(AccessTokenFor());
@@ -93,6 +96,7 @@ public sealed class SentinelWebApplicationFactory : WebApplicationFactory<Progra
         await (_misconfiguredListener?.DisposeAsync() ?? ValueTask.CompletedTask);
         _routing.Dispose();
         MachineTokens.Dispose();
+        SigningKey.Dispose();
     }
 
     public ConversationWaiter Wait(ConversationKey conversation) =>
@@ -166,6 +170,7 @@ public sealed class SentinelWebApplicationFactory : WebApplicationFactory<Progra
             [SettingKeys.OidcAuthority] = _authority.AbsoluteUri,
             [SettingKeys.SentinelClientSecret] = Generated.NewSecretValue(),
             [SettingKeys.AnthropicApiKey] = Generated.NewSecretValue(),
+            [SettingKeys.OperatorSigningKey] = Convert.ToBase64String(SigningKey.ExportPkcs8PrivateKey()),
         };
         (string Id, Uri BaseAddress, ListenerKind Kind)[] listeners =
         [

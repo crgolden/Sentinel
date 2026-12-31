@@ -17,5 +17,7 @@ public sealed record SessionQuestion(
     string? Answer,
     DateTimeOffset? AnsweredAt)
 {
+    public OperatorSignature? Signature { get; init; }
+
     public bool IsOpen => AnsweredAt is null && WithdrawnAt is null;
 }

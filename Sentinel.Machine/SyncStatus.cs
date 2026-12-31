@@ -1,3 +1,6 @@
 namespace Sentinel.Machine;
 
-public sealed record SyncStatus(DateTimeOffset CheckedAt, string? Failure);
+using JetBrains.Annotations;
+
+[UsedImplicitly(ImplicitUseTargetFlags.WithMembers)]
+public sealed record SyncStatus(DateTimeOffset CheckedAt, string? Failure, bool Listening, string? ListenerFailure);

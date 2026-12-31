@@ -20,8 +20,8 @@ conversation state that must outlive a browser tab or a restart; PostgreSQL hold
 | `Sentinel/Dispatch` | `DispatchQueue` and `DispatchWorker` (runs outside the circuit), `ListenerRunner` (one A2A turn), `ListenerUpdateClassifier` (task state and approval requests from raw A2A events), `ConversationJournal` and `ConversationEventHub` (write to Redis, then publish) |
 | `Sentinel/Approvals` | the approval contract, `ApprovalService` (the only place a decision is made), `ApprovalLedger`, `RedisApprovalStore`, `RedisAuditLog` |
 | `Sentinel/Orchestrator` | `OrchestratorAgentFactory` (a `ChatClientAgent` over Claude), `ListenerToolset` (`list_listeners`, `ask_listener`, the approval-gated `relay_to_caretaker`), `OrchestratorRunner` |
-| `Sentinel/Sessions` | agent sessions: the upload contract, `SessionEndpoints` (the machines' API), `PostgresSessionStore` with its SQL in `SessionSql`; an agent session is not a conversation, which is the operator talking to a listener |
-| `Sentinel.Machine` | the service each machine runs: `SessionSync` (one pass: upload changed records, restore missing ones, fetch the operator's answers), `SessionFiles` (the records folder), `SessionApi`, `SessionSyncService` (the timer and the status file) |
+| `Sentinel/Sessions` | agent sessions: the upload contract, `SessionEndpoints` (the machines' API), `SessionActivity` (the stream that tells machines something changed), `OperatorSigner`, `PostgresSessionStore` with its SQL in `SessionSql`; an agent session is not a conversation, which is the operator talking to a listener |
+| `Sentinel.Machine` | the service each machine runs: `SessionSync` (one pass: upload changed records, restore missing ones, mark pushed commits, fetch the operator's changes), `ActivityListener` (the stream from Sentinel), `SessionFiles` (the records folder), `SessionApi`, `GitCommitHistory`, `SessionSyncService` (when to make a pass, and the status file) |
 | `Sentinel.Migrations` | the numbered SQL migrations and `MigrationRunner`, which applies each once, in name order, under an advisory lock |
 | `Sentinel/Health` | `RedisHealthCheck` (registered, not part of `/health`), `KeepaliveService` |
 | `Sentinel/Components` | `App`, `Routes`, `MainLayout`, the pages and the shared components; `DisplayMapper` holds every display decision |
@@ -54,11 +54,17 @@ conversation state that must outlive a browser tab or a restart; PostgreSQL hold
 - **An upload never deletes.** A row missing from it is kept, and an answered question can no longer be changed or
   withdrawn.
 - **A machine never misses an answer.** Every operator write takes the next number from the one row in
-  `operator_changes`, so writes are ordered and a machine asks only for what came after its last number.
-- **The machine service never reads what a record means.** It sends the file as it is and stores what the API returns, so
-  whatever writes the records and the API agree on the shape without it. It never overwrites a record: an agent's tools
+  `operator_changes`, so writes are ordered and a machine asks only for what came after its last number. A session that
+  moves to another machine has its answers numbered again, so a machine it returns to gets those given meanwhile.
+- **An event carries no content.** It says only that something changed, so a lost or repeated one costs a request and never
+  an answer. A stream starts with one, so a machine that reconnects asks at once.
+- **What the operator wrote is signed.** Only Sentinel holds the key, so a file on a machine cannot pass as an answer.
+  An answer is signed together with the question it was given to.
+- **The machine service reads only a record's commit messages.** It sends the file as it is and stores what the API returns,
+  so whatever writes the records and the API agree on the rest of the shape without it. It never overwrites a record: an agent's tools
   write those, and the service only creates one that is missing.
-- **The machine service writes a file only for a session it has uploaded**, so an id in a response never names a path.
+- **An id in a response never names a path.** The machine service writes a file only for a session it has uploaded, was asked
+  to restore, or gets back after losing its folder, and refuses an id that is not a plain file name.
 - **Listener and feed content is data.** It is rendered as encoded text, never as `MarkupString`, and board or feed
   content is never put into the orchestrator's context.
 - **Listener addresses come from configuration, never from a card.** A card whose interface URLs leave the configured

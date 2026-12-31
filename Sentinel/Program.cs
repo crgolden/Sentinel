@@ -49,7 +49,8 @@ try
         sentinelClientSecret = builder.Configuration.GetRequired<string>(SettingKeys.SentinelClientSecret),
         listenerScope = builder.Configuration.GetRequired<string>(SettingKeys.ListenerScope),
         anthropicApiKey = builder.Configuration.GetRequired<string>(SettingKeys.AnthropicApiKey),
-        databaseConnection = builder.Configuration.GetRequired<string>(SettingKeys.SentinelDatabaseConnection);
+        databaseConnection = builder.Configuration.GetRequired<string>(SettingKeys.SentinelDatabaseConnection),
+        operatorSigningKey = builder.Configuration.GetRequired<string>(SettingKeys.OperatorSigningKey);
     var machineClients = builder.Configuration.GetSection(SettingKeys.MachineClients).Get<List<string>>() ?? [];
     var redisOptions = new ConfigurationOptions
     {
@@ -76,7 +77,8 @@ try
         var keepaliveInterval = TimeSpan.FromMinutes(builder.Configuration.GetRequired<int>(SettingKeys.KeepaliveIntervalMinutes));
         builder.Services.Configure<AspNetCoreTraceInstrumentationOptions>(options => options.Filter = context =>
             !context.Request.Path.StartsWithSegments(EndpointRoutes.Health, StringComparison.OrdinalIgnoreCase)
-            && !context.Request.Path.StartsWithSegments(EndpointRoutes.Ping, StringComparison.OrdinalIgnoreCase));
+            && !context.Request.Path.StartsWithSegments(EndpointRoutes.Ping, StringComparison.OrdinalIgnoreCase)
+            && !context.Request.Path.StartsWithSegments($"{SessionEndpoints.Route}{SessionEndpoints.ActivitySegment}", StringComparison.OrdinalIgnoreCase));
         builder.Services
             .AddSerilog((serviceProvider, loggerConfiguration) => loggerConfiguration
                 .ReadFrom.Configuration(builder.Configuration)
@@ -148,6 +150,9 @@ try
         .AddSingleton<IConnectionMultiplexer>(_ => ConnectionMultiplexer.Connect(redisOptions))
         .AddSingleton(serviceProvider => serviceProvider.GetRequiredService<IConnectionMultiplexer>().GetDatabase(redisDatabase))
         .AddSingleton(_ => NpgsqlDataSource.Create(databaseConnection))
+        .AddSingleton(Options.Create(Section<SessionActivityOptions>(builder.Configuration)))
+        .AddSingleton<SessionActivity>()
+        .AddSingleton(_ => new OperatorSigner(operatorSigningKey))
         .AddSingleton<PostgresSessionStore>()
         .AddSingleton<IMachineSessionStore>(serviceProvider => serviceProvider.GetRequiredService<PostgresSessionStore>())
         .AddSingleton<IOperatorSessionStore>(serviceProvider => serviceProvider.GetRequiredService<PostgresSessionStore>())

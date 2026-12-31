@@ -42,6 +42,8 @@ internal static class SessionFixtures
 
     internal static SessionUpload Upload() => new(Generated.NewMessageText(), Generated.NewUtcTimestamp(), Generated.NewUtcTimestamp(), null);
 
+    internal static SessionAsk Ask() => new(Generated.NewLettersOnlyToken(), Generated.NewUserId(), Generated.NewMessageText(), Generated.NewUtcTimestamp(), null, null);
+
     private static SessionItem Item() => new(
         Generated.NewLettersOnlyToken(),
         null,
@@ -50,8 +52,6 @@ internal static class SessionFixtures
         null,
         JsonSerializer.SerializeToElement(Array.Empty<string>()),
         Generated.NewUtcTimestamp());
-
-    private static SessionAsk Ask() => new(Generated.NewLettersOnlyToken(), Generated.NewUserId(), Generated.NewMessageText(), Generated.NewUtcTimestamp(), null, null);
 
     private static LogEntry LogEntry() => new(Generated.NewLettersOnlyToken(), Generated.NewUtcTimestamp(), Generated.NewMessageText(), Generated.NewMessageText());
 }

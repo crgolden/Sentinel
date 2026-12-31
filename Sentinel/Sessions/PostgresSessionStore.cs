@@ -5,14 +5,21 @@ using System.Text.Json;
 using Npgsql;
 using NpgsqlTypes;
 
-public sealed class PostgresSessionStore(NpgsqlDataSource dataSource, TimeProvider timeProvider) : IMachineSessionStore, IOperatorSessionStore
+public sealed class PostgresSessionStore(NpgsqlDataSource dataSource, TimeProvider timeProvider, SessionActivity activity) : IMachineSessionStore, IOperatorSessionStore
 {
+    public async Task<IReadOnlyList<string>> SessionIdsAsync(string machineId, CancellationToken cancellationToken)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        return await ReadAsync(connection, SessionSql.MachineSessionIds, SessionRows.ToSessionId, cancellationToken, Text(machineId));
+    }
+
     public async Task UploadAsync(string machineId, string sessionId, SessionUpload upload, CancellationToken cancellationToken)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
         await using var batch = new NpgsqlBatch(connection, transaction);
         Add(batch, SessionSql.TouchMachine, Text(machineId), Instant(timeProvider.GetUtcNow()));
+        Add(batch, SessionSql.SendAgainAfterAMove, Text(sessionId), Text(machineId));
         Add(batch, SessionSql.UpsertSession, Text(sessionId), Text(machineId), Text(upload.Goal), Instant(upload.StartedAt), Instant(upload.LastSeenAt), Instant(upload.EndedAt));
         foreach (var question in upload.Questions)
         {
@@ -56,6 +63,9 @@ public sealed class PostgresSessionStore(NpgsqlDataSource dataSource, TimeProvid
         await transaction.CommitAsync(cancellationToken);
     }
 
+    public Task LandAsync(string machineId, string sessionId, string commitMessageId, CancellationToken cancellationToken) =>
+        ChangeAsync(SessionSql.Land, cancellationToken, Text(machineId), Text(sessionId), Text(commitMessageId), Instant(timeProvider.GetUtcNow()));
+
     public async Task<OperatorChanges> ChangesAsync(string machineId, long after, CancellationToken cancellationToken)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
@@ -63,7 +73,8 @@ public sealed class PostgresSessionStore(NpgsqlDataSource dataSource, TimeProvid
         var revisions = await ReadAsync(connection, SessionSql.Revision, reader => reader.GetInt64(0), cancellationToken);
         var answered = await ReadAsync(connection, SessionSql.AnsweredSince, SessionRows.ToQuestion, cancellationToken, Text(machineId), Number(after));
         var asked = await ReadAsync(connection, SessionSql.AskedSince, SessionRows.ToAsk, cancellationToken, Text(machineId), Number(after));
-        return new OperatorChanges(revisions.Single(), answered, asked);
+        var committed = await ReadAsync(connection, SessionSql.CommittedSince, SessionRows.ToCommitted, cancellationToken, Text(machineId), Number(after));
+        return new OperatorChanges(revisions.Single(), answered, asked, committed);
     }
 
     public async Task<IReadOnlyList<SessionSummary>> ListAsync(CancellationToken cancellationToken)
@@ -88,17 +99,11 @@ public sealed class PostgresSessionStore(NpgsqlDataSource dataSource, TimeProvid
             : null;
     }
 
-    public async Task<bool> AnswerAsync(Guid operatorId, string sessionId, string questionId, string answer, CancellationToken cancellationToken)
-    {
-        await using var command = Command(SessionSql.Answer, Text(sessionId), Text(questionId), Text(answer), Instant(timeProvider.GetUtcNow()), Id(operatorId));
-        return await command.ExecuteNonQueryAsync(cancellationToken) > 0;
-    }
+    public Task<bool> AnswerAsync(Guid operatorId, string sessionId, string questionId, string answer, CancellationToken cancellationToken) =>
+        ChangeAsync(SessionSql.Answer, cancellationToken, Text(sessionId), Text(questionId), Text(answer), Instant(timeProvider.GetUtcNow()), Id(operatorId));
 
-    public async Task AskAsync(Guid operatorId, string sessionId, string question, CancellationToken cancellationToken)
-    {
-        await using var command = Command(SessionSql.Ask, Text(sessionId), Id(Guid.CreateVersion7()), Text(question), Instant(timeProvider.GetUtcNow()), Id(operatorId));
-        await command.ExecuteNonQueryAsync(cancellationToken);
-    }
+    public Task AskAsync(Guid operatorId, string sessionId, string question, CancellationToken cancellationToken) =>
+        ChangeAsync(SessionSql.Ask, cancellationToken, Text(sessionId), Id(Guid.CreateVersion7()), Text(question), Instant(timeProvider.GetUtcNow()), Id(operatorId));
 
     private static void Add(NpgsqlBatch batch, string sql, params NpgsqlParameter[] parameters)
     {
@@ -133,10 +138,16 @@ public sealed class PostgresSessionStore(NpgsqlDataSource dataSource, TimeProvid
 
     private static string StateText(ItemState state) => JsonNamingPolicy.KebabCaseLower.ConvertName(state.ToString());
 
-    private NpgsqlCommand Command(string sql, params NpgsqlParameter[] parameters)
+    private async Task<bool> ChangeAsync(string sql, CancellationToken cancellationToken, params NpgsqlParameter[] parameters)
     {
-        var command = dataSource.CreateCommand(sql);
+        await using var command = dataSource.CreateCommand(sql);
         command.Parameters.AddRange(parameters);
-        return command;
+        if (await command.ExecuteNonQueryAsync(cancellationToken) == 0)
+        {
+            return false;
+        }
+
+        activity.Signal();
+        return true;
     }
 }

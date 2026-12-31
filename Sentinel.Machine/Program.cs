@@ -38,9 +38,13 @@ var clientSecret = Encoding.UTF8.GetString(ProtectedData.Unprotect(await File.Re
 builder.Services
     .AddSingleton(TimeProvider.System)
     .AddSingleton(Options.Create(Section<SyncOptions>(builder.Configuration)))
+    .AddSingleton(Options.Create(Section<GitOptions>(builder.Configuration)))
     .AddSingleton<ISessionFiles, SessionFiles>()
     .AddSingleton<ISessionApi, SessionApi>()
+    .AddSingleton<ICommitHistory, GitCommitHistory>()
     .AddSingleton<SessionSync>()
+    .AddSingleton<ActivityListener>()
+    .AddHostedService(serviceProvider => serviceProvider.GetRequiredService<ActivityListener>())
     .AddHostedService<SessionSyncService>()
     .AddClientCredentialsTokenManagement()
     .AddClient(SessionApi.ClientName, client =>

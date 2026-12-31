@@ -5,6 +5,8 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Net.Mime;
+using System.Net.ServerSentEvents;
+using System.Runtime.CompilerServices;
 
 public sealed class SessionApi(IHttpClientFactory httpClientFactory) : ISessionApi
 {
@@ -13,6 +15,37 @@ public sealed class SessionApi(IHttpClientFactory httpClientFactory) : ISessionA
     private const string Route = "api/agent-sessions";
 
     private const string ChangesAfter = "changes?after=";
+
+    private const string ActivitySegment = "activity";
+
+    private const string CommitMessagesSegment = "commit-messages";
+
+    private const string LandedSegment = "landed";
+
+    public async Task<IReadOnlyList<string>> SessionIdsAsync(CancellationToken cancellationToken)
+    {
+        using var client = httpClientFactory.CreateClient(ClientName);
+        return await client.GetFromJsonAsync<IReadOnlyList<string>>(new Uri(Route, UriKind.Relative), cancellationToken)
+            ?? throw new InvalidOperationException("The session ids came back empty.");
+    }
+
+    public async Task LandAsync(string sessionId, string commitMessageId, CancellationToken cancellationToken)
+    {
+        using var client = httpClientFactory.CreateClient(ClientName);
+        var landedPath = new Uri($"{Route}/{Uri.EscapeDataString(sessionId)}/{CommitMessagesSegment}/{Uri.EscapeDataString(commitMessageId)}/{LandedSegment}", UriKind.Relative);
+        using var response = await client.PutAsync(landedPath, null, cancellationToken);
+        response.EnsureSuccessStatusCode();
+    }
+
+    public async IAsyncEnumerable<string> ActivityAsync([EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        using var client = httpClientFactory.CreateClient(ClientName);
+        await using var stream = await client.GetStreamAsync(new Uri($"{Route}/{ActivitySegment}", UriKind.Relative), cancellationToken);
+        await foreach (var item in SseParser.Create(stream).EnumerateAsync(cancellationToken))
+        {
+            yield return item.EventType;
+        }
+    }
 
     public async Task<string?> UploadAsync(string sessionId, byte[] content, CancellationToken cancellationToken)
     {

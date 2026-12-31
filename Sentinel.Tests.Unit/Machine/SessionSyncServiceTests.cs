@@ -11,15 +11,19 @@ public sealed class SessionSyncServiceTests : IDisposable
     private readonly Mock<ISessionFiles> _files = new(MockBehavior.Strict);
     private readonly Mock<ISessionApi> _api = new(MockBehavior.Strict);
     private readonly TimerSignalingTimeProvider _timeProvider = new();
-    private readonly SyncOptions _options = new(Generated.NewText(), Generated.NewCount());
+    private readonly SyncOptions _options = new(Generated.NewText(), Generated.NewCount(), Generated.NewCount());
     private readonly List<SyncStatus> _statuses = [];
+    private readonly ActivityListener _listener;
     private readonly SessionSyncService _service;
 
     public SessionSyncServiceTests()
     {
         _files.Setup(files => files.SessionIds()).Returns([]);
+        _files.Setup(files => files.RestoreRequests()).Returns([]);
+        _api.Setup(api => api.SessionIdsAsync(It.IsAny<CancellationToken>())).ReturnsAsync([]);
+        _listener = new ActivityListener(_api.Object, _timeProvider, Options.Create(_options));
         _files.Setup(files => files.WriteStatusAsync(Capture.In(_statuses), It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
-        _service = new SessionSyncService(new SessionSync(_files.Object, _api.Object), _files.Object, _timeProvider, Options.Create(_options));
+        _service = new SessionSyncService(new SessionSync(_files.Object, _api.Object, Mock.Of<ICommitHistory>(MockBehavior.Strict)), _listener, _files.Object, _timeProvider);
     }
 
     [Fact]
@@ -32,7 +36,7 @@ public sealed class SessionSyncServiceTests : IDisposable
         await _service.SyncAsync(TestContext.Current.CancellationToken);
 
         // Assert
-        Assert.Equal(new SyncStatus(_timeProvider.GetUtcNow(), null), Assert.Single(_statuses));
+        Assert.Equal(new SyncStatus(_timeProvider.GetUtcNow(), null, false, null), Assert.Single(_statuses));
     }
 
     [Fact]
@@ -71,6 +75,20 @@ public sealed class SessionSyncServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Sync_StatusCannotBeWritten_DoesNotThrow()
+    {
+        // Arrange
+        Hold(SyncState.NeverSynced);
+        _files.Setup(files => files.WriteStatusAsync(It.IsAny<SyncStatus>(), It.IsAny<CancellationToken>())).Returns(Task.FromException(new IOException(Generated.NewMessageText())));
+
+        // Act
+        var failure = await Record.ExceptionAsync(() => _service.SyncAsync(TestContext.Current.CancellationToken));
+
+        // Assert
+        Assert.Null(failure);
+    }
+
+    [Fact]
     public async Task Start_TimerTicks_SyncsAgain()
     {
         // Arrange
@@ -96,7 +114,11 @@ public sealed class SessionSyncServiceTests : IDisposable
         Assert.True(second.Task.IsCompletedSuccessfully);
     }
 
-    public void Dispose() => _service.Dispose();
+    public void Dispose()
+    {
+        _service.Dispose();
+        _listener.Dispose();
+    }
 
     private void Hold(SyncState state)
     {

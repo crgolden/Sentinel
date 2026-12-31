@@ -80,6 +80,8 @@ internal static class SessionRows
         Text(reader, Reply),
         Instant(reader, RepliedAt));
 
+    internal static string ToSessionId(NpgsqlDataReader reader) => Get<string>(reader, Id);
+
     internal static LogEntry ToLogEntry(NpgsqlDataReader reader) => new(
         Get<string>(reader, Id),
         Get<DateTimeOffset>(reader, LoggedAt),
@@ -94,6 +96,12 @@ internal static class SessionRows
         Json(reader, Detail),
         Get<DateTimeOffset>(reader, WrittenAt),
         Instant(reader, LandedAt));
+
+    internal static CommittedMessage ToCommitted(NpgsqlDataReader reader) => new(
+        Get<string>(reader, SessionId),
+        Get<string>(reader, Id),
+        Get<DateTimeOffset>(reader, WrittenAt),
+        Get<DateTimeOffset>(reader, LandedAt));
 
     private static T Get<T>(NpgsqlDataReader reader, string column) => reader.GetFieldValue<T>(reader.GetOrdinal(column));
 

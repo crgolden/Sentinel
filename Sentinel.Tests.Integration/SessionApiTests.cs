@@ -3,6 +3,9 @@ namespace Sentinel.Tests.Integration;
 using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
+using System.Net.ServerSentEvents;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.WebUtilities;
@@ -102,6 +105,106 @@ public sealed class SessionApiTests(SentinelWebApplicationFactory factory)
         Assert.Equal(answer, Assert.Single(after.Answered).Answer);
         Assert.Empty((await ChangesAsync(client, after.Revision)).Answered);
         Assert.DoesNotContain((await ChangesAsync(other, IntegrationConstants.BeforeAnyChange)).Answered, answered => string.Equals(answered.SessionId, _sessionId, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Answer_SentToTheMachine_CarriesASignatureOfItsWords()
+    {
+        using var client = Machine(factory.FirstMachine);
+        var question = SessionUploads.Question();
+        await UploadAsync(client, SessionUploads.Empty() with { Questions = [question] });
+        var before = await ChangesAsync(client, IntegrationConstants.BeforeAnyChange);
+        var answer = Generated.NewMessageText();
+        await Operator.AnswerAsync(Generated.NewUserId(), _sessionId, question.Id, answer, TestContext.Current.CancellationToken);
+
+        var signature = Assert.Single((await ChangesAsync(client, before.Revision)).Answered).Signature;
+
+        Assert.NotNull(signature);
+        Assert.True(factory.SigningKey.VerifyData(Encoding.UTF8.GetBytes(signature.Signed), Convert.FromBase64String(signature.Value), HashAlgorithmName.SHA256, RSASignaturePadding.Pss));
+        var words = JsonSerializer.Deserialize<OperatorWords>(signature.Signed, SessionUploads.Json);
+        Assert.Equal((answer, question.Question), (words?.Text, words?.About?.Question));
+    }
+
+    [Fact]
+    public async Task Answer_GivenWhileTheSessionWasElsewhere_ReachesTheMachineItReturnsTo()
+    {
+        using var client = Machine(factory.FirstMachine);
+        using var other = Machine(factory.SecondMachine);
+        var question = SessionUploads.Question();
+        var upload = SessionUploads.Empty() with { Questions = [question] };
+        await UploadAsync(client, upload);
+        await UploadAsync(other, upload);
+        await Operator.AnswerAsync(Generated.NewUserId(), _sessionId, question.Id, Generated.NewMessageText(), TestContext.Current.CancellationToken);
+        var meanwhile = await ChangesAsync(client, IntegrationConstants.BeforeAnyChange);
+
+        await UploadAsync(client, upload);
+
+        Assert.Equal(question.Id, Assert.Single((await ChangesAsync(client, meanwhile.Revision)).Answered).Id);
+    }
+
+    [Fact]
+    public async Task Activity_AnswerGiven_IsPushedToAListeningMachine()
+    {
+        using var client = Machine(factory.FirstMachine);
+        var question = SessionUploads.Question();
+        await UploadAsync(client, SessionUploads.Empty() with { Questions = [question] });
+        await using var stream = await client.GetStreamAsync($"{SessionEndpoints.Route}{SessionEndpoints.ActivitySegment}", TestContext.Current.CancellationToken);
+        await using var events = SseParser.Create(stream).EnumerateAsync(TestContext.Current.CancellationToken).GetAsyncEnumerator(TestContext.Current.CancellationToken);
+        await events.MoveNextAsync();
+
+        await Operator.AnswerAsync(Generated.NewUserId(), _sessionId, question.Id, Generated.NewMessageText(), TestContext.Current.CancellationToken);
+
+        Assert.True(await events.MoveNextAsync());
+        Assert.Equal(SessionActivity.Changed, events.Current.EventType);
+    }
+
+    [Fact]
+    public async Task SessionIds_ListOnlyTheMachinesOwnSessions()
+    {
+        using var client = Machine(factory.FirstMachine);
+        using var other = Machine(factory.SecondMachine);
+        await UploadAsync(client, SessionUploads.Empty());
+
+        Assert.Contains(_sessionId, await SessionIdsAsync(client));
+        Assert.DoesNotContain(_sessionId, await SessionIdsAsync(other));
+    }
+
+    [Fact]
+    public async Task Land_CommitUploadedAgainUnchanged_StaysLanded()
+    {
+        using var client = Machine(factory.FirstMachine);
+        var commit = SessionUploads.CommitMessage();
+        var upload = SessionUploads.Empty() with { CommitMessages = [commit] };
+        await UploadAsync(client, upload);
+
+        await LandAsync(client, commit.Id);
+        await UploadAsync(client, upload);
+
+        Assert.NotNull(Assert.Single((await ReadAsync()).CommitMessages).LandedAt);
+    }
+
+    [Fact]
+    public async Task Land_ByAMachineNotRunningTheSession_ChangesNothing()
+    {
+        using var client = Machine(factory.FirstMachine);
+        using var other = Machine(factory.SecondMachine);
+        var commit = SessionUploads.CommitMessage();
+        await UploadAsync(client, SessionUploads.Empty() with { CommitMessages = [commit] });
+
+        await LandAsync(other, commit.Id);
+
+        Assert.Null(Assert.Single((await ReadAsync()).CommitMessages).LandedAt);
+    }
+
+    [Fact]
+    public async Task Upload_TextTheDatabaseCannotStore_IsRefused()
+    {
+        using var client = Machine(factory.FirstMachine);
+        var upload = SessionUploads.Empty() with { Log = [SessionUploads.LogEntry() with { Summary = $"{Generated.NewText()}{IntegrationConstants.Unstorable}" }] };
+
+        var response = await client.PutAsJsonAsync(Address, upload, SessionUploads.Json, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
     [Fact]
@@ -212,6 +315,15 @@ public sealed class SessionApiTests(SentinelWebApplicationFactory factory)
     private static async Task<OperatorChanges> ChangesAsync(HttpClient client, long after) =>
         await client.GetFromJsonAsync<OperatorChanges>(QueryHelpers.AddQueryString($"{SessionEndpoints.Route}{SessionEndpoints.ChangesSegment}", nameof(after), after.ToString(CultureInfo.InvariantCulture)), SessionUploads.Json, TestContext.Current.CancellationToken)
         ?? throw new InvalidOperationException("The machine was sent no changes.");
+
+    private static async Task<IReadOnlyList<string>> SessionIdsAsync(HttpClient client) =>
+        await client.GetFromJsonAsync<IReadOnlyList<string>>(SessionEndpoints.Route, TestContext.Current.CancellationToken) ?? [];
+
+    private async Task LandAsync(HttpClient client, string commitId)
+    {
+        var response = await client.PutAsync($"{Address}{SessionEndpoints.CommitMessagesSegment}/{commitId}{SessionEndpoints.LandedSegment}", null, TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+    }
 
     private HttpClient Machine(string clientId)
     {

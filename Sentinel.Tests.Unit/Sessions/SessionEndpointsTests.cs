@@ -7,8 +7,9 @@ using Sentinel.Sessions;
 using Sentinel.Tests.Unit.TestSupport;
 
 [Trait("Category", "Unit")]
-public sealed class SessionEndpointsTests
+public sealed class SessionEndpointsTests : IDisposable
 {
+    private readonly OperatorSigner _signer = new(OperatorKeys.NewPrivateKey());
     private readonly Mock<IMachineSessionStore> _store = new(MockBehavior.Strict);
 
     [Fact]
@@ -32,7 +33,35 @@ public sealed class SessionEndpointsTests
         var user = new ClaimsPrincipal(new ClaimsIdentity());
 
         // Act
-        var result = await SessionEndpoints.ChangesAsync(Generated.NewCount(), user, _store.Object, TestContext.Current.CancellationToken);
+        var result = await SessionEndpoints.ChangesAsync(Generated.NewCount(), user, _store.Object, _signer, TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.IsType<ForbidHttpResult>(result);
+        _store.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task LandAsync_NoClientId_ForbidsWithoutWriting()
+    {
+        // Arrange
+        var user = new ClaimsPrincipal(new ClaimsIdentity());
+
+        // Act
+        var result = await SessionEndpoints.LandAsync(Generated.NewLettersOnlyToken(), Generated.NewLettersOnlyToken(), user, _store.Object, TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.IsType<ForbidHttpResult>(result);
+        _store.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task SessionIdsAsync_NoClientId_ForbidsWithoutReading()
+    {
+        // Arrange
+        var user = new ClaimsPrincipal(new ClaimsIdentity());
+
+        // Act
+        var result = await SessionEndpoints.SessionIdsAsync(user, _store.Object, TestContext.Current.CancellationToken);
 
         // Assert
         Assert.IsType<ForbidHttpResult>(result);
@@ -56,4 +85,6 @@ public sealed class SessionEndpointsTests
         Assert.IsType<NoContent>(result);
         _store.VerifyAll();
     }
+
+    public void Dispose() => _signer.Dispose();
 }

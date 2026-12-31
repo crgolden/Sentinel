@@ -14,14 +14,15 @@ public sealed class MachineSyncTests : IDisposable
     private readonly SentinelWebApplicationFactory _factory;
     private readonly DirectoryInfo _folder = Directory.CreateTempSubdirectory();
     private readonly string _sessionId = Generated.NewUserId().ToString();
+    private readonly PushedCommits _history = new();
     private readonly SessionFiles _files;
     private readonly SessionSync _sync;
 
     public MachineSyncTests(SentinelWebApplicationFactory factory)
     {
         _factory = factory;
-        _files = new SessionFiles(Options.Create(new SyncOptions(_folder.FullName, Generated.NewCount())));
-        _sync = new SessionSync(_files, new SessionApi(new MachineClients(factory, factory.FirstMachine)));
+        _files = new SessionFiles(Options.Create(new SyncOptions(_folder.FullName, Generated.NewCount(), Generated.NewCount())));
+        _sync = new SessionSync(_files, new SessionApi(new MachineClients(factory, factory.FirstMachine)), _history);
     }
 
     private IOperatorSessionStore Operator => _factory.Services.GetRequiredService<IOperatorSessionStore>();
@@ -31,10 +32,10 @@ public sealed class MachineSyncTests : IDisposable
     {
         var question = SessionUploads.Question();
         await WriteRecordAsync(SessionUploads.Empty() with { Questions = [question] });
-        await _sync.RunOnceAsync(TestContext.Current.CancellationToken);
+        await _sync.RunOnceAsync(true, TestContext.Current.CancellationToken);
         await Operator.AnswerAsync(Generated.NewUserId(), _sessionId, question.Id, Generated.NewMessageText(), TestContext.Current.CancellationToken);
 
-        await _sync.RunOnceAsync(TestContext.Current.CancellationToken);
+        await _sync.RunOnceAsync(true, TestContext.Current.CancellationToken);
 
         var written = await _files.ReadOperatorAsync(_sessionId, TestContext.Current.CancellationToken);
         Assert.Equal(question.Id, Assert.Single(written.Answered).Id);
@@ -45,11 +46,11 @@ public sealed class MachineSyncTests : IDisposable
     {
         var item = SessionUploads.Item();
         await WriteRecordAsync(SessionUploads.Empty() with { Questions = [SessionUploads.Question()], Items = [item], Log = [SessionUploads.LogEntry()], CommitMessages = [SessionUploads.CommitMessage()] });
-        await _sync.RunOnceAsync(TestContext.Current.CancellationToken);
+        await _sync.RunOnceAsync(true, TestContext.Current.CancellationToken);
         File.Delete(RecordPath());
 
-        await _sync.RunOnceAsync(TestContext.Current.CancellationToken);
-        var state = await _sync.RunOnceAsync(TestContext.Current.CancellationToken);
+        await _sync.RunOnceAsync(true, TestContext.Current.CancellationToken);
+        var state = await _sync.RunOnceAsync(true, TestContext.Current.CancellationToken);
 
         var restored = JsonSerializer.Deserialize<SessionUpload>(await _files.ReadRecordAsync(_sessionId, TestContext.Current.CancellationToken), SessionUploads.Json);
         Assert.Equal(item.Id, Assert.Single(restored?.Items ?? []).Id);
@@ -57,14 +58,46 @@ public sealed class MachineSyncTests : IDisposable
     }
 
     [Fact]
+    public async Task Sync_FolderLost_RestoresTheSessionAndItsAnswers()
+    {
+        var question = SessionUploads.Question();
+        await WriteRecordAsync(SessionUploads.Empty() with { Questions = [question] });
+        await _sync.RunOnceAsync(true, TestContext.Current.CancellationToken);
+        await Operator.AnswerAsync(Generated.NewUserId(), _sessionId, question.Id, Generated.NewMessageText(), TestContext.Current.CancellationToken);
+        _folder.Delete(true);
+
+        await _sync.RunOnceAsync(true, TestContext.Current.CancellationToken);
+
+        Assert.True(File.Exists(RecordPath()));
+        var written = await _files.ReadOperatorAsync(_sessionId, TestContext.Current.CancellationToken);
+        Assert.Equal(question.Id, Assert.Single(written.Answered).Id);
+    }
+
+    [Fact]
+    public async Task Sync_CommitPushed_ReachesTheOperatorFileAndTheStoredSession()
+    {
+        var commit = SessionUploads.CommitMessage() with { Detail = JsonSerializer.SerializeToElement(new Dictionary<string, string>(StringComparer.Ordinal) { [IntegrationConstants.CheckoutName] = _folder.FullName }) };
+        await WriteRecordAsync(SessionUploads.Empty() with { CommitMessages = [commit] });
+        await _sync.RunOnceAsync(true, TestContext.Current.CancellationToken);
+        _history.Messages.Add(commit.Message);
+
+        await _sync.RunOnceAsync(false, TestContext.Current.CancellationToken);
+
+        var written = await _files.ReadOperatorAsync(_sessionId, TestContext.Current.CancellationToken);
+        Assert.Equal(commit.Id, Assert.Single(written.Committed).Id);
+        var stored = await Operator.FindAsync(_sessionId, TestContext.Current.CancellationToken);
+        Assert.NotNull(Assert.Single(stored?.CommitMessages ?? []).LandedAt);
+    }
+
+    [Fact]
     public async Task Sync_RecordTheServerRefuses_KeepsTheReason()
     {
         await WriteRecordAsync(SessionUploads.Empty() with { Items = [SessionUploads.Item(Generated.NewLettersOnlyToken())] });
 
-        var state = await _sync.RunOnceAsync(TestContext.Current.CancellationToken);
+        var state = await _sync.RunOnceAsync(true, TestContext.Current.CancellationToken);
 
         Assert.Equal(_sessionId, Assert.Single(state.Refused).Key);
-        Assert.Empty(state.Sent);
+        Assert.DoesNotContain(_sessionId, state.Sent.Keys);
     }
 
     public void Dispose() => _folder.Delete(true);

@@ -10,8 +10,8 @@ Run every command from the repo root.
 
 | Tier | Trait | Requires | Runs in CI | Floor |
 |------|-------|----------|------------|-------|
-| Unit | `Category=Unit` | Nothing | Every push and pull request | 242 |
-| Integration | `Category=Integration` | Redis with a password, on database 1; PostgreSQL | Push to `main` and manual dispatch | 36 |
+| Unit | `Category=Unit` | Nothing | Every push and pull request | 268 |
+| Integration | `Category=Integration` | Redis with a password, on database 1; PostgreSQL | Push to `main` and manual dispatch | 49 |
 
 The floor is the number of tests the tier must execute; fewer executed is a failure.
 
@@ -63,6 +63,7 @@ credentials.
 | `IntegrationAuthHandler` | Signs a request in from the `X-Integration-Operator` and `X-Integration-Role` headers; without them the request is challenged with 401 |
 | `MachineTokens` | Signs machine access tokens with a key the bearer scheme is told to trust, so the real token validation and the `Sessions` policy run |
 | `MachineClients` | Hands the machine service HTTP clients that reach the app in process with a machine's token, so its sync runs against the real API and a temporary folder |
+| `PushedCommits`, `GitCheckout` | The commits a sync test treats as pushed; a temporary repository for the tests that ask the real Git |
 | `ConversationWaiter` | Completes when a conversation's run leaves `Running`, from the in-process event hub |
 | `ScriptedChatClient` | Plays queued replies and tool calls to the orchestrator, so its real function-invocation and approval loop runs |
 

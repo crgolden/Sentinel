@@ -7,6 +7,14 @@ internal static class SessionSql
         ON CONFLICT (id) DO UPDATE SET last_seen_at = EXCLUDED.last_seen_at
         """;
 
+    internal const string SendAgainAfterAMove = """
+        WITH moved AS (SELECT id FROM agent_sessions WHERE id = $1 AND machine_id <> $2),
+            next AS (UPDATE operator_changes SET revision = revision + 1 WHERE EXISTS (SELECT 1 FROM moved) RETURNING revision),
+            questions AS (UPDATE session_questions SET revision = next.revision FROM next WHERE session_id = $1 AND answered_at IS NOT NULL),
+            commits AS (UPDATE session_commit_messages SET revision = next.revision FROM next WHERE session_id = $1 AND landed_at IS NOT NULL)
+        UPDATE session_asks SET revision = next.revision FROM next WHERE session_id = $1
+        """;
+
     internal const string UpsertSession = """
         INSERT INTO agent_sessions (id, machine_id, goal, started_at, last_seen_at, ended_at) VALUES ($1, $2, $3, $4, $5, $6)
         ON CONFLICT (id) DO UPDATE SET
@@ -48,7 +56,8 @@ internal static class SessionSql
         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
         ON CONFLICT (session_id, id) DO UPDATE SET
             repository = EXCLUDED.repository, message = EXCLUDED.message, ready = EXCLUDED.ready, detail = EXCLUDED.detail,
-            written_at = EXCLUDED.written_at, landed_at = EXCLUDED.landed_at, written_by = EXCLUDED.written_by
+            written_at = EXCLUDED.written_at, written_by = EXCLUDED.written_by,
+            landed_at = COALESCE(EXCLUDED.landed_at, CASE WHEN session_commit_messages.message = EXCLUDED.message THEN session_commit_messages.landed_at END)
         """;
 
     internal const string Answer = """
@@ -64,7 +73,22 @@ internal static class SessionSql
         SELECT $1, $2, $3, $4, $5, next.revision FROM next
         """;
 
+    internal const string Land = """
+        WITH next AS (UPDATE operator_changes SET revision = revision + 1 RETURNING revision)
+        UPDATE session_commit_messages c SET landed_at = $4, revision = next.revision
+        FROM next, agent_sessions s
+        WHERE s.id = c.session_id AND s.machine_id = $1 AND c.session_id = $2 AND c.id = $3 AND c.landed_at IS NULL
+        """;
+
     internal const string Revision = "SELECT revision FROM operator_changes";
+
+    internal const string MachineSessionIds = "SELECT id FROM agent_sessions WHERE machine_id = $1 ORDER BY id";
+
+    internal const string CommittedSince = """
+        SELECT c.session_id, c.id, c.written_at, c.landed_at
+        FROM session_commit_messages c JOIN agent_sessions s ON s.id = c.session_id
+        WHERE s.machine_id = $1 AND c.landed_at IS NOT NULL AND c.revision > $2 ORDER BY c.revision
+        """;
 
     internal const string AnsweredSince = """
         SELECT q.session_id, q.id, q.question, q.context, q.recommendation, q.options, q.authority, q.asked_at,

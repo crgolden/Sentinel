@@ -3,7 +3,11 @@
     "Scope": "sessions"
   },
   "SyncOptions": {
-    "IntervalSeconds": 10
+    "IntervalSeconds": 10,
+    "SilenceSeconds": 150
+  },
+  "GitOptions": {
+    "Path": "%ProgramFiles%\\Git\\cmd\\git.exe"
   },
   "Logging": {
     "LogLevel": {

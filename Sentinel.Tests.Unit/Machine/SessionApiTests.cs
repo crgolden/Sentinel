@@ -1,6 +1,7 @@
 namespace Sentinel.Tests.Unit.Machine;
 
 using System.Net;
+using System.Net.ServerSentEvents;
 using System.Text;
 using System.Text.Json;
 using Moq;
@@ -91,6 +92,38 @@ public sealed class SessionApiTests
         Assert.Equal(sent.Revision, changes.Revision);
         Assert.Equal(row.Fields[field].GetString(), Assert.Single(changes.Answered).Fields[field].GetString());
         Assert.Equal(new Uri(_address, $"{SessionApiConstants.ChangesPathStart}{after}"), Assert.Single(handler.Requests).RequestUri);
+    }
+
+    [Fact]
+    public async Task Land_Commit_PutsToItsLandedAddress()
+    {
+        // Arrange
+        var commitId = Generated.NewLettersOnlyToken();
+        var handler = StubHttpMessageHandler.Responding(HttpStatusCode.NoContent, Generated.NewText());
+
+        // Act
+        await Api(handler).LandAsync(_sessionId, commitId, TestContext.Current.CancellationToken);
+
+        // Assert
+        var request = Assert.Single(handler.Requests);
+        Assert.Equal(HttpMethod.Put, request.Method);
+        Assert.Equal(new Uri(_address, $"{SessionApiConstants.SessionPathStart}{_sessionId}{SessionApiConstants.CommitMessagesPath}{commitId}{SessionApiConstants.LandedPath}"), request.RequestUri);
+    }
+
+    [Fact]
+    public async Task Activity_Events_YieldsEachType()
+    {
+        // Arrange
+        string[] types = [Generated.NewLettersOnlyToken(), Generated.NewLettersOnlyToken()];
+        using var stream = new MemoryStream();
+        await SseFormatter.WriteAsync(types.Select(type => new SseItem<string>(Generated.NewLettersOnlyToken(), type)).ToAsyncEnumerable(), stream, TestContext.Current.CancellationToken);
+        var handler = StubHttpMessageHandler.Responding(HttpStatusCode.OK, Encoding.UTF8.GetString(stream.ToArray()));
+
+        // Act
+        var received = await Api(handler).ActivityAsync(TestContext.Current.CancellationToken).ToListAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Equal(types, received);
     }
 
     private static byte[] Content() => Encoding.UTF8.GetBytes(Generated.NewText());

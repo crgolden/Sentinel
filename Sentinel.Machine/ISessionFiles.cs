@@ -6,6 +6,10 @@ public interface ISessionFiles
 {
     IReadOnlyList<string> SessionIds();
 
+    IReadOnlyList<string> RestoreRequests();
+
+    void CloseRestoreRequest(string sessionId);
+
     Task<byte[]> ReadRecordAsync(string sessionId, CancellationToken cancellationToken);
 
     Task RestoreRecordAsync(string sessionId, JsonElement content, CancellationToken cancellationToken);

@@ -7,6 +7,8 @@ public sealed class SessionFiles(IOptions<SyncOptions> options) : ISessionFiles
 {
     internal const string OperatorFolder = "operator";
 
+    internal const string RestoreFolder = "restore";
+
     internal const string SyncFolder = "sync";
 
     internal const string StateName = "state";
@@ -19,10 +21,11 @@ public sealed class SessionFiles(IOptions<SyncOptions> options) : ISessionFiles
 
     private readonly string _folder = Environment.ExpandEnvironmentVariables(options.Value.RecordsFolder);
 
-    public IReadOnlyList<string> SessionIds() =>
-        Directory.Exists(_folder)
-            ? [.. Directory.EnumerateFiles(_folder, $"*{Extension}").Select(path => Path.GetFileNameWithoutExtension(path)).Order(StringComparer.Ordinal)]
-            : [];
+    public IReadOnlyList<string> SessionIds() => Names(_folder);
+
+    public IReadOnlyList<string> RestoreRequests() => Names(Path.Combine(_folder, RestoreFolder));
+
+    public void CloseRestoreRequest(string sessionId) => File.Delete(Path.Combine(_folder, RestoreFolder, $"{sessionId}{Extension}"));
 
     public async Task<byte[]> ReadRecordAsync(string sessionId, CancellationToken cancellationToken)
     {
@@ -49,6 +52,13 @@ public sealed class SessionFiles(IOptions<SyncOptions> options) : ISessionFiles
 
     public Task WriteStatusAsync(SyncStatus status, CancellationToken cancellationToken) =>
         WriteAsync(SyncPath(StatusName), status, true, cancellationToken);
+
+    internal static bool CanHold(string sessionId) => sessionId.AsSpan().IndexOfAny(Path.GetInvalidFileNameChars()) < 0;
+
+    private static IReadOnlyList<string> Names(string folder) =>
+        Directory.Exists(folder)
+            ? [.. Directory.EnumerateFiles(folder, $"*{Extension}").Select(path => Path.GetFileNameWithoutExtension(path)).Order(StringComparer.Ordinal)]
+            : [];
 
     private static FileStream Open(string path) =>
         new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);

@@ -9,4 +9,7 @@ public sealed record SessionAsk(
     string Question,
     DateTimeOffset AskedAt,
     string? Reply,
-    DateTimeOffset? RepliedAt);
+    DateTimeOffset? RepliedAt)
+{
+    public OperatorSignature? Signature { get; init; }
+}

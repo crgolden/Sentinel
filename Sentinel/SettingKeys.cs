@@ -24,6 +24,8 @@ public static class SettingKeys
 
     public const string SentinelDatabaseConnection = "SentinelDatabaseConnection";
 
+    public const string OperatorSigningKey = "OperatorSigningKey";
+
     public const string MachineClients = "MachineClients";
 
     public const string Listeners = "Listeners";

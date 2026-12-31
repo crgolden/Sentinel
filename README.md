@@ -47,7 +47,8 @@ confidential client `sentinel`. Every page requires a GUID `sub` and the `role` 
 `listeners`, minted by the same identity provider and cached by `Duende.AccessTokenManagement`.
 
 **Agent sessions:** each machine that runs agents uploads its sessions to `/api/agent-sessions` and fetches the operator's
-answers and questions from it, with a client-credentials token for the scope `sessions`. A machine cannot write an
+answers and questions from it, with a client-credentials token for the scope `sessions`. Sentinel pushes a server-sent
+event to every connected machine when something changes, and signs what the operator wrote. A machine cannot write an
 answer, and its token opens no page.
 
 **Long turns survive the browser:** runs execute in a background worker, not in the Blazor circuit. Every update is
@@ -95,6 +96,13 @@ dotnet user-secrets set "SentinelClientSecret" "<client secret>" --project Senti
 dotnet user-secrets set "AnthropicApiKey" "<api key>" --project Sentinel/Sentinel.csproj
 dotnet user-secrets set "RedisPassword" "<local redis requirepass>" --project Sentinel/Sentinel.csproj
 dotnet user-secrets set "SentinelDatabaseConnection" "Host=localhost;Username=<login>;Password=<password>;Database=sentinel" --project Sentinel/Sentinel.csproj
+dotnet user-secrets set "OperatorSigningKey" "<private key>" --project Sentinel/Sentinel.csproj
+```
+
+`OperatorSigningKey` is an RSA private key as unencrypted PKCS#8, in base64. This prints a new one:
+
+```powershell
+[Convert]::ToBase64String([Security.Cryptography.RSA]::Create(3072).ExportPkcs8PrivateKey())
 ```
 
 Create the database's tables, and run this again after pulling a new migration:
@@ -123,6 +131,8 @@ On App Service the same list is written as `Listeners__0__Id`, `Listeners__0__Ba
 | `AnthropicApiKey` | User Secrets, Key Vault reference | the orchestrator's key |
 | `RedisHost`, `RedisPort`, `RedisSsl`, `RedisPassword`, `RedisDatabase` | Development file, User Secrets, App Service | every key Sentinel writes lives under `sentinel:` |
 | `SentinelDatabaseConnection` | User Secrets, Key Vault reference | the PostgreSQL connection string; its login needs to read and write rows, not to change tables |
+| `OperatorSigningKey` | User Secrets, Key Vault reference | the key that signs the operator's answers and messages; agents' tools check them with its public half |
+| `SessionActivityOptions` | `appsettings.json` | how often an idle activity stream sends a heartbeat |
 | `MachineClients` | App Service | the client ids allowed to use `/api/agent-sessions`, as a list |
 | `Listeners` | App Service | see above; ids are lowercase, unique, and never `sentinel` |
 | `OrchestratorOptions` | `appsettings.json` | model, output budget, instructions and tool descriptions; the prose sent to the model is configuration |
@@ -142,15 +152,29 @@ needs an operator sign-in.
 ## Machine service
 
 `Sentinel.Machine` runs on each Windows machine whose agent sessions Sentinel shows, as the account that runs the agents.
-Every `SyncOptions:IntervalSeconds` it makes one pass over `SyncOptions:RecordsFolder`:
+It makes a pass over `SyncOptions:RecordsFolder` every `SyncOptions:IntervalSeconds`, and at once when Sentinel tells it
+something changed. It asks for changes only then, or while it has no activity stream:
 
 | File in the folder | Written by | Holds |
 |---|---|---|
 | `<session id>.json` | the agent's own tools | the session, in the shape `PUT /api/agent-sessions/{id}` takes |
-| `operator/<session id>.json` | the service | `answered`, the questions the operator answered, and `asked`, what the operator asked |
-| `sync/state.json`, `sync/status.json` | the service | what was sent and refused; when it last ran and why it failed, if it did |
+| `operator/<session id>.json` | the service | `answered`, the questions the operator answered, `asked`, what the operator asked, and `committed`, the commit messages whose commit reached origin |
+| `restore/<session id>.json` | the agent's own tools | nothing: it asks for that session's record from Sentinel, and the service deletes it when done |
+| `sync/state.json`, `sync/status.json` | the service | what was sent and refused; when it last ran, why it failed, if it did, and whether it is listening |
 
-A record that was uploaded and then deleted is restored from Sentinel. To set a machine up, publish the project to a
+A record that was uploaded and then deleted is restored from Sentinel, and a machine whose folder is gone gets all of its
+sessions back.
+
+A commit message that is ready and names its `checkout` in `detail` is marked landed once a commit with that message is on
+a branch of `origin`, as that checkout knows it; the service never fetches. `GitOptions:Path` names the Git to ask.
+
+Each row in `answered` and `asked` carries a `signature`: `signed` is the exact text Sentinel signed, a JSON object with
+`kind`, `sessionId`, `id`, `text`, `at` and `about`, and `value` is its RSA-PSS signature over SHA-256 with a 32-byte salt, in base64.
+Any program on the machine can write these files, so a tool that acts on an answer checks the signature and reads the
+answer from `signed`. For an answer, `about` holds the `question`, `context`, `recommendation` and `options` it was given to,
+so an answer cannot be moved to another question; for a message it is null.
+
+To set a machine up, publish the project to a
 folder, write `settings.json` beside the program, store the client's secret, and start the program at logon:
 
 ```json
