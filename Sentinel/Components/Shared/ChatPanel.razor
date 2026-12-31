@@ -7,7 +7,7 @@
         }
     </div>
     <ul class="list-group list-group-flush" id="chat-transcript">
-        @if (Entries.Count == 0 && Streaming.Length == 0)
+        @if (IsLoaded && Entries.Count == 0 && Streaming.Length == 0)
         {
             <li class="list-group-item text-muted small" id="chat-empty">No messages yet.</li>
         }

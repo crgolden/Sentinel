@@ -268,6 +268,7 @@ try
     }
 
     app.UseHttpsRedirection();
+    app.UseStatusCodePagesWithReExecute(EndpointRoutes.NotFound, createScopeForStatusCodePages: true);
     app.UseAuthentication();
     app.Use((context, next) =>
     {

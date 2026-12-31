@@ -5,11 +5,11 @@
 <PageTitle>Sessions</PageTitle>
 
 <h1 class="h3 mb-3" id="sessions-title">Agent sessions</h1>
-@if (Sessions.Count == 0)
+@if (IsLoaded && Sessions.Count == 0)
 {
     <p class="text-muted" id="sessions-empty">No agent session has reported yet.</p>
 }
-else
+@if (Sessions.Count > 0)
 {
     <div class="table-responsive">
         <table class="table table-hover align-middle" id="sessions-table">

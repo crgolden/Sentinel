@@ -3,7 +3,6 @@
     "Scope": "sessions"
   },
   "SyncOptions": {
-    "RecordsFolder": "%LOCALAPPDATA%\\agent-sessions",
     "IntervalSeconds": 10
   },
   "Logging": {

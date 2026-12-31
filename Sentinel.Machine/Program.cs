@@ -7,7 +7,6 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using Sentinel.Machine;
 
-const string installationFolder = "sentinel-machine";
 const string defaultsFile = "machine.json";
 const string settingsFile = "settings.json";
 const string secretFile = "client-secret";
@@ -19,8 +18,7 @@ if (!OperatingSystem.IsWindows())
     throw new PlatformNotSupportedException("The client secret is protected by Windows for the account that stored it.");
 }
 
-var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), installationFolder);
-var secretPath = Path.Combine(folder, secretFile);
+var secretPath = Path.Combine(AppContext.BaseDirectory, secretFile);
 if (args is [setSecretCommand])
 {
     var entered = await Console.In.ReadLineAsync();
@@ -29,13 +27,12 @@ if (args is [setSecretCommand])
         throw new InvalidOperationException("Pass the client secret on standard input.");
     }
 
-    Directory.CreateDirectory(folder);
     await File.WriteAllBytesAsync(secretPath, ProtectedData.Protect(Encoding.UTF8.GetBytes(entered.Trim()), null, DataProtectionScope.CurrentUser));
     return;
 }
 
 var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { Args = args, ContentRootPath = AppContext.BaseDirectory });
-builder.Configuration.AddJsonFile(defaultsFile, false, false).AddJsonFile(Path.Combine(folder, settingsFile), false, false);
+builder.Configuration.AddJsonFile(defaultsFile, false, false).AddJsonFile(settingsFile, false, false);
 var machineOptions = Section<MachineOptions>(builder.Configuration);
 var clientSecret = Encoding.UTF8.GetString(ProtectedData.Unprotect(await File.ReadAllBytesAsync(secretPath), null, DataProtectionScope.CurrentUser));
 builder.Services

@@ -31,6 +31,17 @@ public sealed class HostingTests(SentinelWebApplicationFactory factory)
     }
 
     [Fact]
+    public async Task UnknownAddress_AnswersNotFoundWithAPage()
+    {
+        using var client = factory.CreateClient();
+
+        var response = await client.GetAsync(Generated.NewLettersOnlyToken(), TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Contains(ElementIds.NotFoundPage, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Dashboard_WithoutSignIn_IsChallenged()
     {
         using var client = factory.CreateClient();
@@ -64,5 +75,6 @@ public sealed class HostingTests(SentinelWebApplicationFactory factory)
         var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
         Assert.Contains(DisplayMapper.ElementId(ElementIds.ListenerTile, factory.ToolListenerId), body, StringComparison.Ordinal);
         Assert.Contains(DisplayMapper.ElementId(ElementIds.ListenerTile, factory.CaretakerListenerId), body, StringComparison.Ordinal);
+        Assert.Contains(ElementIds.ConnectedContent, body, StringComparison.Ordinal);
     }
 }

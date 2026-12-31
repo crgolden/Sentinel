@@ -4,7 +4,11 @@
 
 <PageTitle>Session</PageTitle>
 
-@if (Session is not { } session)
+@if (!IsLoaded)
+{
+    <h1 class="h4" id="session-loading">Loading session</h1>
+}
+else if (Session is not { } session)
 {
     <h1 class="h4" id="session-missing">Unknown session</h1>
     <p class="text-muted">No agent session with this id has reported.</p>

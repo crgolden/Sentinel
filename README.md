@@ -150,18 +150,22 @@ Every `SyncOptions:IntervalSeconds` it makes one pass over `SyncOptions:RecordsF
 | `operator/<session id>.json` | the service | `answered`, the questions the operator answered, and `asked`, what the operator asked |
 | `sync/state.json`, `sync/status.json` | the service | what was sent and refused; when it last ran and why it failed, if it did |
 
-A record that was uploaded and then deleted is restored from Sentinel. To set a machine up, publish the project, write
-`%LOCALAPPDATA%\sentinel-machine\settings.json`, store the client's secret, and start the program at logon:
+A record that was uploaded and then deleted is restored from Sentinel. To set a machine up, publish the project to a
+folder, write `settings.json` beside the program, store the client's secret, and start the program at logon:
 
 ```json
-{ "MachineOptions": { "OidcAuthority": "https://identity.example", "SentinelAddress": "https://sentinel.example", "ClientId": "<machine client id>" } }
+{
+  "MachineOptions": { "OidcAuthority": "https://identity.example", "SentinelAddress": "https://sentinel.example", "ClientId": "<machine client id>" },
+  "SyncOptions": { "RecordsFolder": "<the folder the agents' tools write to>" }
+}
 ```
 
 ```powershell
 Read-Host -MaskInput | .\Sentinel.Machine.exe set-secret
 ```
 
-Windows encrypts the secret for the account that stored it, so no other account can use it. The machine's client id must
+The program keeps the secret in its own folder and writes nowhere but there and the records folder. Windows encrypts the
+secret for the account that stored it, so no other account can use it. The machine's client id must
 be listed in Sentinel's `MachineClients`.
 
 ## Project Structure

@@ -150,6 +150,7 @@ public sealed class SessionApiTests(SentinelWebApplicationFactory factory)
         var response = await client.GetAsync(Address, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Empty(await response.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]

@@ -44,12 +44,15 @@ else
                         }
                     </ul>
                 }
-                else
+                else if (IsLoaded)
                 {
                     <div class="card-body text-muted small" id="listener-status-none">This listener has not published a status feed.</div>
                 }
             </div>
-            <ArtifactList Items="Artifacts" Id="listener-artifacts" />
+            @if (IsLoaded)
+            {
+                <ArtifactList Items="Artifacts" Id="listener-artifacts" />
+            }
         </div>
     </div>
 }

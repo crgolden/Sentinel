@@ -1,6 +1,7 @@
 namespace Sentinel.Sessions;
 
 using System.Security.Claims;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using Npgsql;
 
@@ -16,7 +17,7 @@ internal static class SessionEndpoints
 
     internal static IEndpointRouteBuilder MapSessionEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup(Route).RequireAuthorization(AuthorizationPolicies.Sessions);
+        var group = app.MapGroup(Route).RequireAuthorization(AuthorizationPolicies.Sessions).WithMetadata(new SkipStatusCodePagesAttribute());
         group.MapGet(ChangesSegment, ChangesAsync);
         group.MapGet(ByIdSegment, FindAsync);
         group.MapPut(ByIdSegment, UploadAsync);

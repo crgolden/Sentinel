@@ -11,7 +11,7 @@
 {
     <div class="alert alert-info" id="approvals-message">@message</div>
 }
-@if (Pending.Count == 0)
+@if (IsLoaded && Pending.Count == 0)
 {
     <p class="text-muted" id="approvals-empty">Nothing is waiting for your approval.</p>
 }

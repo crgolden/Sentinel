@@ -40,6 +40,8 @@ public sealed partial class ChatPanel : IDisposable
 
     public string? Draft { get; set; }
 
+    public bool IsLoaded { get; private set; }
+
     public bool IsRunning => Run?.State == RunState.Running;
 
     public bool CanSend => Enabled && !IsRunning && Run?.State != RunState.AwaitingApproval;
@@ -55,11 +57,13 @@ public sealed partial class ChatPanel : IDisposable
 
         _subscription?.Dispose();
         _subscribedKey = conversation;
+        IsLoaded = false;
         _entries.Clear();
         _streaming.Clear();
         _entries.AddRange(await Reader.GetTranscriptAsync(conversation));
         Run = await Reader.GetRunAsync(conversation);
         _subscription = Events.Subscribe(conversation, OnEvent);
+        IsLoaded = true;
     }
 
     private async Task SendAsync()

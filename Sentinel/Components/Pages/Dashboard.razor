@@ -10,7 +10,11 @@
 <div class="d-flex align-items-center justify-content-between mb-4">
     <h1 class="h3 mb-0">Listeners</h1>
     <a href="@PageRoutes.Approvals" class="btn btn-sm @(PendingApprovals > 0 ? "btn-warning" : "btn-outline-secondary")" id="dashboard-approvals">
-        Pending approvals <span class="badge bg-dark" id="dashboard-approval-count">@PendingApprovals</span>
+        Pending approvals
+        @if (IsLoaded)
+        {
+            <span class="badge bg-dark" id="dashboard-approval-count">@PendingApprovals</span>
+        }
     </a>
 </div>
 

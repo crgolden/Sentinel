@@ -67,4 +67,8 @@ public static class ElementIds
     public const string CommitMessageCard = "commit-message-card";
 
     public const string LogEntryRow = "log-entry-row";
+
+    public const string ConnectedContent = "connected-content";
+
+    public const string NotFoundPage = "not-found-page";
 }
