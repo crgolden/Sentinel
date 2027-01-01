@@ -3,6 +3,7 @@ namespace Sentinel.Tests.Unit.Components;
 using AngleSharp.Dom;
 using Bunit;
 using Moq;
+using Npgsql;
 using Sentinel.Components;
 using Sentinel.Components.Pages;
 using Sentinel.Components.Shared;
@@ -142,6 +143,65 @@ public sealed class SessionPageTests : IDisposable
         // Assert
         _harness.Sessions.Verify(store => store.AskAsync(_harness.OperatorId, session.Summary.Id, ask, It.IsAny<CancellationToken>()), Times.Once);
         Assert.True(cut.Find("#ask-submit").HasAttribute(AttributeNames.Disabled));
+        Assert.Equal(DisplayMapper.AskSentMessage, cut.Find("#session-message").TextContent);
+    }
+
+    [Fact]
+    public void SessionPage_AskingTwiceBeforeItIsSaved_SendsOnce()
+    {
+        // Arrange
+        var session = Known(SessionFixtures.Detail());
+        var ask = Generated.NewMessageText();
+        var saving = new TaskCompletionSource();
+        _harness.Sessions.Setup(store => store.AskAsync(_harness.OperatorId, session.Summary.Id, ask, It.IsAny<CancellationToken>())).Returns(saving.Task);
+        var cut = Render(session.Summary.Id);
+        cut.Find("#ask-text").Input(ask);
+        var submit = cut.Find("#ask-submit");
+
+        // Act
+        submit.Click();
+        submit.Click();
+
+        // Assert
+        _harness.Sessions.Verify(store => store.AskAsync(_harness.OperatorId, session.Summary.Id, ask, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public void SessionPage_AskNotSaved_SaysSoAndKeepsTheText()
+    {
+        // Arrange
+        var session = Known(SessionFixtures.Detail());
+        var ask = Generated.NewMessageText();
+        _harness.Sessions.Setup(store => store.AskAsync(_harness.OperatorId, session.Summary.Id, ask, It.IsAny<CancellationToken>())).ThrowsAsync(new NpgsqlException());
+        var cut = Render(session.Summary.Id);
+
+        // Act
+        cut.Find("#ask-text").Input(ask);
+        cut.Find("#ask-submit").Click();
+
+        // Assert
+        Assert.Equal(DisplayMapper.NotSavedMessage, cut.Find("#session-message").TextContent);
+        Assert.Equal(ask, cut.Find("#ask-text").GetAttribute(AttributeNames.Value));
+    }
+
+    [Fact]
+    public void SessionPage_AnswerNotSaved_SaysSoAndKeepsTheQuestionOpen()
+    {
+        // Arrange
+        var question = SessionFixtures.Question();
+        var session = Known(SessionFixtures.Detail(question));
+        var answer = Generated.NewMessageText();
+        _harness.Sessions.Setup(store => store.AnswerAsync(_harness.OperatorId, question, answer, It.IsAny<CancellationToken>())).ThrowsAsync(new NpgsqlException());
+        var cut = Render(session.Summary.Id);
+
+        // Act
+        cut.Find($"#{DisplayMapper.ElementId(ElementIds.QuestionAnswer, question.Id)}").Input(answer);
+        cut.Find($"#{DisplayMapper.ElementId(ElementIds.QuestionSubmit, question.Id)}").Click();
+
+        // Assert
+        Assert.Equal(DisplayMapper.NotSavedMessage, cut.Find("#session-message").TextContent);
+        Assert.Equal(answer, cut.Find($"#{DisplayMapper.ElementId(ElementIds.QuestionAnswer, question.Id)}").GetAttribute(AttributeNames.Value));
+        Assert.False(cut.Find($"#{DisplayMapper.ElementId(ElementIds.QuestionSubmit, question.Id)}").HasAttribute(AttributeNames.Disabled));
     }
 
     [Fact]

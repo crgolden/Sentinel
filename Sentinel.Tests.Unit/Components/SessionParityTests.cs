@@ -97,6 +97,41 @@ public sealed class SessionParityTests : IDisposable
     }
 
     [Fact]
+    public void Commits_LandedThenMarked_AreOrderedByTheLaterTime()
+    {
+        // Arrange
+        var earliest = Generated.NewUtcTimestamp();
+        var middle = earliest + Generated.NewHeartbeatInterval();
+        var markedLast = SessionFixtures.Commit() with { LandedAt = earliest, MarkedAt = middle + Generated.NewHeartbeatInterval() };
+        var landed = SessionFixtures.Commit() with { LandedAt = middle };
+
+        // Act
+        var cut = Render(SessionFixtures.Detail() with { CommitMessages = [landed, markedLast] });
+
+        // Assert
+        Assert.Equal(
+            [DisplayMapper.ElementId(ElementIds.CommitMessageCard, markedLast.Id), DisplayMapper.ElementId(ElementIds.CommitMessageCard, landed.Id)],
+            cut.Find("#commits-committed").QuerySelectorAll(HtmlConstants.Article).Select(card => card.Id));
+    }
+
+    [Fact]
+    public void Commits_Waiting_AreAlphabeticalWhateverTheirCapitals()
+    {
+        // Arrange
+        var name = Generated.NewLettersOnlyToken();
+        var first = SessionFixtures.Commit() with { Repository = name };
+        var second = SessionFixtures.Commit() with { Repository = $"{name.ToUpperInvariant()}{name}" };
+
+        // Act
+        var cut = Render(SessionFixtures.Detail() with { CommitMessages = [second, first] });
+
+        // Assert
+        Assert.Equal(
+            [DisplayMapper.ElementId(ElementIds.CommitMessageCard, first.Id), DisplayMapper.ElementId(ElementIds.CommitMessageCard, second.Id)],
+            cut.FindAll(HtmlConstants.Article).Select(card => card.Id).Where(id => id is not null && id.StartsWith(ElementIds.CommitMessageCard, StringComparison.Ordinal)));
+    }
+
+    [Fact]
     public void Questions_Closed_AreCountedNewestFirst()
     {
         // Arrange

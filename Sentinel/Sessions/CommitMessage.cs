@@ -19,7 +19,10 @@ public sealed record CommitMessage(
     public DateTimeOffset? MarkedAt { get; init; }
 
     [JsonIgnore]
-    public bool IsCommitted => LandedAt is not null || MarkedAt is not null;
+    public DateTimeOffset? CommittedAt => new[] { LandedAt, MarkedAt }.Max();
+
+    [JsonIgnore]
+    public bool IsCommitted => CommittedAt is not null;
 
     public bool IsReady(CommitFacts facts) => Ready && !facts.IsGateRunning;
 }

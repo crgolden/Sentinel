@@ -1,4 +1,5 @@
 @page "/sessions/{SessionId}"
+@using System.Data.Common
 @inherits LiveComponentBase
 @inject IOperatorSessionStore Store
 @inject UnsentText Unsent
@@ -60,7 +61,7 @@
             <p class="@Styles.Lede">Ask anything here instead of in chat, and the answer stays on this page. The session is told as soon as you ask, and questions you ask in chat are recorded here with their answers too.</p>
             <div class="@Styles.Body">
                 <UnsentTextArea Id="ask-text" StorageKey="@UnsentText.Key(SessionId)" Placeholder="Your question for the session" Rows="2" @bind-Value="Ask" />
-                <div class="@Styles.Row"><button type="button" class="@Styles.Primary" id="ask-submit" disabled="@IsNullOrWhiteSpace(Ask)" @onclick="AskAsync">Ask</button></div>
+                <div class="@Styles.Row"><button type="button" class="@Styles.Primary" id="ask-submit" disabled="@(Asking || IsNullOrWhiteSpace(Ask))" @onclick="AskAsync">Ask</button></div>
             </div>
             @if (UnreadAsks().Count == 0)
             {
@@ -171,7 +172,7 @@
             </section>
         }
 
-        <SessionControls Session="session" OnResume="ResumeAsync" OnStop="StopAsync" OnCancel="CancelAsync" />
+        <SessionControls Session="session" @bind-Text="Next"OnResume="ResumeAsync" OnStop="StopAsync" OnCancel="CancelAsync" />
 
         @if (session.Claims.Any(claim => claim.ReleasedAt is null))
         {
@@ -232,9 +233,9 @@
 
     private IReadOnlyList<SessionQuestion> ClosedQuestions() => [.. Questions.Where(question => !question.IsOpen).OrderByDescending(question => question.AnsweredAt ?? question.WithdrawnAt)];
 
-    private IReadOnlyList<CommitMessage> WaitingCommits() => [.. Commits.Where(commit => !commit.IsCommitted).OrderBy(commit => commit.Repository, StringComparer.Ordinal)];
+    private IReadOnlyList<CommitMessage> WaitingCommits() => [.. Commits.Where(commit => !commit.IsCommitted).OrderBy(commit => commit.Repository, StringComparer.OrdinalIgnoreCase)];
 
-    private IReadOnlyList<CommitMessage> CommittedCommits() => [.. Commits.Where(commit => commit.IsCommitted).OrderByDescending(commit => commit.LandedAt ?? commit.MarkedAt)];
+    private IReadOnlyList<CommitMessage> CommittedCommits() => [.. Commits.Where(commit => commit.IsCommitted).OrderByDescending(commit => commit.CommittedAt)];
 
     private IReadOnlyList<SessionAsk> Asks => Session?.Asks ?? [];
 
@@ -243,6 +244,10 @@
     private IReadOnlyList<CommitMessage> Commits => Session?.CommitMessages ?? [];
 
     private string? Ask { get; set; }
+
+    private bool Asking { get; set; }
+
+    private string? Next { get; set; }
 
     private string? Message { get; set; }
 
@@ -255,69 +260,81 @@
 
     protected override async Task LoadAsync() => Session = await Store.FindAsync(SessionId, CancellationToken.None);
 
-    private async Task AnswerAsync(QuestionAnswered answered)
+    private Task AnswerAsync(QuestionAnswered answered) => SaveAsync(async () =>
     {
         var saved = await Store.AnswerAsync(OperatorId, answered.Question, answered.Answer, CancellationToken.None);
         Message = saved ? DisplayMapper.AnswerSentMessage : DisplayMapper.QuestionClosedMessage;
-        await LoadAsync();
-    }
+        await Unsent.KeepAsync(UnsentText.Key(answered.Question.SessionId, answered.Question.Id), null);
+    });
 
-    private async Task DecideAsync(PermissionDecided decided)
+    private Task DecideAsync(PermissionDecided decided) => SaveAsync(async () =>
     {
         var saved = await Store.DecideAsync(OperatorId, decided.Permission, decided.Decision, CancellationToken.None);
         Message = saved ? DisplayMapper.PermissionDecidedMessage : DisplayMapper.PermissionClosedMessage;
-        await LoadAsync();
-    }
+    });
 
-    private async Task MarkCommittedAsync(CommitMessage commit)
+    private Task MarkCommittedAsync(CommitMessage commit) => SaveAsync(async () =>
     {
         var saved = await Store.MarkCommittedAsync(OperatorId, SessionId, commit.Id, commit.Message, CancellationToken.None);
         Message = saved ? DisplayMapper.CommitMarkedMessage : DisplayMapper.CommitChangedMessage;
-        await LoadAsync();
-    }
+    });
 
-    private async Task TakeBackMarkAsync(CommitMessage commit)
+    private Task TakeBackMarkAsync(CommitMessage commit) => SaveAsync(async () =>
     {
         var saved = await Store.TakeBackMarkAsync(SessionId, commit.Id, commit.Message, CancellationToken.None);
         Message = saved ? DisplayMapper.CommitMarkTakenBackMessage : DisplayMapper.CommitChangedMessage;
-        await LoadAsync();
-    }
+    });
 
-    private async Task ReadAsync(Guid askId)
+    private Task ReadAsync(Guid askId) => SaveAsync(() => Store.MarkReadAsync(SessionId, askId, CancellationToken.None));
+
+    private Task ResumeAsync(string message) => SaveAsync(async () =>
     {
-        await Store.MarkReadAsync(SessionId, askId, CancellationToken.None);
-        await LoadAsync();
-    }
+        var sent = await Store.ResumeAsync(OperatorId, SessionId, message, CancellationToken.None);
+        Message = CommandMessage(sent);
+        Next = sent ? null : message;
+    });
 
-    private async Task ResumeAsync(string message) =>
-        await CommandedAsync(await Store.ResumeAsync(OperatorId, SessionId, message, CancellationToken.None));
+    private Task StopAsync() => SaveAsync(async () =>
+        Message = CommandMessage(await Store.StopAsync(OperatorId, SessionId, CancellationToken.None)));
 
-    private async Task StopAsync() =>
-        await CommandedAsync(await Store.StopAsync(OperatorId, SessionId, CancellationToken.None));
-
-    private async Task CancelAsync(Guid commandId)
+    private Task CancelAsync(Guid commandId) => SaveAsync(async () =>
     {
         var canceled = await Store.CancelCommandAsync(OperatorId, commandId, CancellationToken.None);
         Message = canceled ? DisplayMapper.CommandCanceledMessage : DisplayMapper.CommandNotCanceledMessage;
-        await LoadAsync();
-    }
+    });
 
-    private async Task CommandedAsync(bool sent)
-    {
-        Message = sent ? DisplayMapper.CommandSentMessage : DisplayMapper.CommandNotSentMessage;
-        await LoadAsync();
-    }
+    private static string CommandMessage(bool sent) => sent ? DisplayMapper.CommandSentMessage : DisplayMapper.CommandNotSentMessage;
 
     private async Task AskAsync()
     {
-        if (Ask is not { } ask || IsNullOrWhiteSpace(ask))
+        if (Asking || Ask is not { } ask || IsNullOrWhiteSpace(ask))
         {
             return;
         }
 
-        await Store.AskAsync(OperatorId, SessionId, ask.Trim(), CancellationToken.None);
-        Ask = null;
-        await Unsent.KeepAsync(UnsentText.Key(SessionId), null);
+        Asking = true;
+        await SaveAsync(async () =>
+        {
+            await Store.AskAsync(OperatorId, SessionId, ask.Trim(), CancellationToken.None);
+            Message = DisplayMapper.AskSentMessage;
+            Ask = null;
+            await Unsent.KeepAsync(UnsentText.Key(SessionId), null);
+        });
+        Asking = false;
+    }
+
+    private async Task SaveAsync(Func<Task> save)
+    {
+        try
+        {
+            await save();
+        }
+        catch (DbException)
+        {
+            Message = DisplayMapper.NotSavedMessage;
+            return;
+        }
+
         await LoadAsync();
     }
 }

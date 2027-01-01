@@ -1,5 +1,6 @@
 namespace Sentinel.Tests.Unit.Components;
 
+using System.Text.Json;
 using Sentinel.Approvals;
 using Sentinel.Components.Shared;
 using Sentinel.Conversations;
@@ -85,6 +86,20 @@ public sealed class DisplayMapperTests
     {
         // Arrange
         var commit = SessionFixtures.Commit() with { Ready = false };
+
+        // Act
+        string[] actual = [DisplayMapper.Label(commit), DisplayMapper.BadgeClass(commit)];
+
+        // Assert
+        Assert.Equal([DisplayMapper.CommitNotReadyLabel, DisplayMapper.Neutral], actual);
+    }
+
+    [Fact]
+    public void Commit_GateRunning_IsLabeledNotReady()
+    {
+        // Arrange
+        var facts = new Dictionary<string, string>(StringComparer.Ordinal) { [CommitFacts.GateStateName] = CommitFacts.RunningGateState };
+        var commit = SessionFixtures.Commit() with { Detail = JsonSerializer.SerializeToElement(facts) };
 
         // Act
         string[] actual = [DisplayMapper.Label(commit), DisplayMapper.BadgeClass(commit)];

@@ -1,3 +1,4 @@
+@using System.Data.Common
 @inherits LiveComponentBase
 @inject IOperatorSessionStore Store
 
@@ -22,7 +23,7 @@
             }
         </div>
         <textarea rows="2" placeholder="What it should do" aria-label="What it should do" id="start-text" @bind="Text" @bind:event="oninput"></textarea>
-        <div class="@Styles.Row"><button type="button" class="@Styles.Primary" id="start-submit" disabled="@IsNullOrWhiteSpace(Text)" @onclick="StartAsync">Start</button></div>
+        <div class="@Styles.Row"><button type="button" class="@Styles.Primary" id="start-submit" disabled="@(Starting || IsNullOrWhiteSpace(Text))" @onclick="StartAsync">Start</button></div>
         @if (Commands.Count > 0)
         {
             <details class="@Styles.Fold">
@@ -44,6 +45,8 @@
 
     private string? Message { get; set; }
 
+    private bool Starting { get; set; }
+
     protected override bool Shows(StoreChange change) => change.Area is StoreArea.Sessions or StoreArea.Machines;
 
     protected override async Task LoadAsync()
@@ -53,23 +56,41 @@
         Commands = await Store.CommandsAsync(CancellationToken.None);
     }
 
-    private async Task CancelAsync(Guid commandId)
+    private Task CancelAsync(Guid commandId) => SaveAsync(async () =>
     {
         var canceled = await Store.CancelCommandAsync(OperatorId, commandId, CancellationToken.None);
         Message = canceled ? DisplayMapper.CommandCanceledMessage : DisplayMapper.CommandNotCanceledMessage;
-        await LoadAsync();
-    }
+    });
 
     private async Task StartAsync()
     {
-        if (MachineId is not { } machineId || Text is not { } text || IsNullOrWhiteSpace(text))
+        if (Starting || MachineId is not { } machineId || Text is not { } text || IsNullOrWhiteSpace(text))
         {
             return;
         }
 
-        await Store.StartAsync(OperatorId, machineId, text.Trim(), CancellationToken.None);
-        Text = null;
-        Message = DisplayMapper.CommandSentMessage;
+        Starting = true;
+        await SaveAsync(async () =>
+        {
+            await Store.StartAsync(OperatorId, machineId, text.Trim(), CancellationToken.None);
+            Text = null;
+            Message = DisplayMapper.CommandSentMessage;
+        });
+        Starting = false;
+    }
+
+    private async Task SaveAsync(Func<Task> save)
+    {
+        try
+        {
+            await save();
+        }
+        catch (DbException)
+        {
+            Message = DisplayMapper.NotSavedMessage;
+            return;
+        }
+
         await LoadAsync();
     }
 }

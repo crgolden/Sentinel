@@ -1,5 +1,3 @@
-@inject UnsentText Unsent
-
 @if (Question is { } question)
 {
     <article class="@(question.IsOpen ? Styles.CardWaiting : Styles.CardSettled)" id="@DisplayMapper.ElementId(ElementIds.Question, question.Id)">
@@ -75,7 +73,6 @@
     {
         Busy = true;
         await OnAnswered.InvokeAsync(new QuestionAnswered(question, answer));
-        await Unsent.KeepAsync(StorageKey(question), null);
         Busy = false;
     }
 }

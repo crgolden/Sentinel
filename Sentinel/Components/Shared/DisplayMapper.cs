@@ -81,6 +81,10 @@ public static class DisplayMapper
 
     public const string AnswerSentMessage = "Answer sent.";
 
+    public const string AskSentMessage = "Sent. The session replies here.";
+
+    public const string NotSavedMessage = "Not saved. Try again.";
+
     public const string QuestionClosedMessage = "That question was closed or changed meanwhile, so nothing was sent.";
 
     public const string PermissionDecidedMessage = "Decision sent.";
@@ -234,7 +238,7 @@ public static class DisplayMapper
         _ => Neutral,
     };
 
-    public static string BadgeClass(CommitMessage commit) => commit is { Ready: true, IsCommitted: false } ? Success : Neutral;
+    public static string BadgeClass(CommitMessage commit) => !commit.IsCommitted && commit.IsReady(CommitFacts.Of(commit.Detail)) ? Success : Neutral;
 
     public static string BadgeClass(SessionHandoff handoff) => handoff.TakenAt is null ? Warning : Success;
 
@@ -347,8 +351,7 @@ public static class DisplayMapper
     {
         { LandedAt: not null } => CommittedLabel,
         { MarkedAt: not null } => MarkedCommittedLabel,
-        { Ready: true } => CommitReadyLabel,
-        _ => CommitNotReadyLabel,
+        _ => commit.IsReady(CommitFacts.Of(commit.Detail)) ? CommitReadyLabel : CommitNotReadyLabel,
     };
 
     public static string Label(SessionHandoff handoff) => handoff.TakenAt is null ? WaitingLabel : TakenLabel;

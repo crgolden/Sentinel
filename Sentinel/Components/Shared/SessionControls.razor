@@ -10,7 +10,7 @@
         }
         else
         {
-            <textarea rows="2" placeholder="What it should do next" aria-label="What it should do next" id="resume-text" @bind="Text" @bind:event="oninput"></textarea>
+            <textarea rows="2" placeholder="What it should do next" aria-label="What it should do next" id="resume-text" @bind:get="Text" @bind:set="TypeAsync" @bind:event="oninput"></textarea>
             <div class="@Styles.Row"><button type="button" class="@Styles.Primary" id="resume-submit" disabled="@(UnderWay || IsNullOrWhiteSpace(Text))" @onclick="ResumeAsync">Resume with this message</button></div>
         }
         @if (session.Commands.Count > 0)
@@ -37,9 +37,15 @@
     [EditorRequired]
     public EventCallback<Guid> OnCancel { get; set; }
 
-    private string? Text { get; set; }
+    [Parameter]
+    public string? Text { get; set; }
+
+    [Parameter]
+    public EventCallback<string?> TextChanged { get; set; }
 
     private bool UnderWay => Session?.Commands.Any(command => command.CompletedAt is null) ?? false;
+
+    private Task TypeAsync(string? text) => TextChanged.InvokeAsync(text);
 
     private async Task ResumeAsync()
     {
@@ -48,7 +54,6 @@
             return;
         }
 
-        Text = null;
         await OnResume.InvokeAsync(text.Trim());
     }
 }

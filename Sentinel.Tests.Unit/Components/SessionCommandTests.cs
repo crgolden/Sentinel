@@ -3,6 +3,7 @@ namespace Sentinel.Tests.Unit.Components;
 using AngleSharp.Dom;
 using Bunit;
 using Moq;
+using Npgsql;
 using Sentinel.Components.Pages;
 using Sentinel.Components.Shared;
 using Sentinel.Sessions;
@@ -131,6 +132,62 @@ public sealed class SessionCommandTests : IDisposable
         // Assert
         Assert.Equal(DisplayMapper.CommandSentMessage, cut.Find("#session-message").TextContent);
         Assert.Empty(cut.FindAll("#stop-submit"));
+        Assert.True(cut.Find("#resume-submit").HasAttribute(AttributeNames.Disabled));
+    }
+
+    [Fact]
+    public void Start_ClickedTwiceBeforeItIsSaved_StartsOneSession()
+    {
+        // Arrange
+        var machine = SessionFixtures.Machine();
+        var saving = new TaskCompletionSource();
+        _harness.Sessions.Setup(store => store.MachinesAsync(It.IsAny<CancellationToken>())).ReturnsAsync([machine]);
+        _harness.Sessions.Setup(store => store.StartAsync(_harness.OperatorId, machine.Id, _message, It.IsAny<CancellationToken>())).Returns(saving.Task);
+        var cut = _harness.Context.Render<StartSession>();
+        cut.Find("#start-text").Input(_message);
+        var submit = cut.Find("#start-submit");
+
+        // Act
+        submit.Click();
+        submit.Click();
+
+        // Assert
+        _harness.Sessions.Verify(store => store.StartAsync(_harness.OperatorId, machine.Id, _message, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public void Start_NotSaved_SaysSoAndKeepsTheMessage()
+    {
+        // Arrange
+        var machine = SessionFixtures.Machine();
+        _harness.Sessions.Setup(store => store.MachinesAsync(It.IsAny<CancellationToken>())).ReturnsAsync([machine]);
+        _harness.Sessions.Setup(store => store.StartAsync(_harness.OperatorId, machine.Id, _message, It.IsAny<CancellationToken>())).ThrowsAsync(new NpgsqlException());
+        var cut = _harness.Context.Render<StartSession>();
+
+        // Act
+        cut.Find("#start-text").Input(_message);
+        cut.Find("#start-submit").Click();
+
+        // Assert
+        Assert.Equal(DisplayMapper.NotSavedMessage, cut.Find("#start-message").TextContent);
+        Assert.Equal(_message, cut.Find("#start-text").GetAttribute(AttributeNames.Value));
+    }
+
+    [Fact]
+    public void Resume_NotSaved_SaysSoAndKeepsTheMessage()
+    {
+        // Arrange
+        var session = Known(Stopped());
+        _harness.Sessions.Setup(store => store.ResumeAsync(_harness.OperatorId, session.Summary.Id, _message, It.IsAny<CancellationToken>())).ThrowsAsync(new NpgsqlException());
+        var cut = Render(session);
+
+        // Act
+        cut.Find("#resume-text").Input(_message);
+        cut.Find("#resume-submit").Click();
+
+        // Assert
+        Assert.Equal(DisplayMapper.NotSavedMessage, cut.Find("#session-message").TextContent);
+        Assert.Equal(_message, cut.Find("#resume-text").GetAttribute(AttributeNames.Value));
     }
 
     [Fact]
