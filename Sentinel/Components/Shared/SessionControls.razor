@@ -6,12 +6,12 @@
         @if (session.Summary.OverAt is null)
         {
             <p class="@Styles.Lede">Stopping ends the session's process at once.</p>
-            <div class="@Styles.Row"><button type="button" class="@Styles.Dangerous" id="stop-submit" disabled="@UnderWay" @onclick="OnStop">Stop this session</button></div>
+            <div class="@Styles.Row"><LiveOnly><button type="button" class="@Styles.Dangerous" id="stop-submit" disabled="@UnderWay" @onclick="OnStop">Stop this session</button></LiveOnly></div>
         }
         else
         {
-            <textarea rows="2" placeholder="What it should do next" aria-label="What it should do next" id="resume-text" @bind:get="Text" @bind:set="TypeAsync" @bind:event="oninput"></textarea>
-            <div class="@Styles.Row"><button type="button" class="@Styles.Primary" id="resume-submit" disabled="@(UnderWay || IsNullOrWhiteSpace(Text))" @onclick="ResumeAsync">Resume with this message</button></div>
+            <UnsentTextArea Id="resume-text" StorageKey="@StorageKey(session.Summary.Id)" Placeholder="What it should do next" Rows="2" Value="@Text" ValueChanged="TextChanged" />
+            <div class="@Styles.Row"><LiveOnly><button type="button" class="@Styles.Primary" id="resume-submit" disabled="@(UnderWay || IsNullOrWhiteSpace(Text))" @onclick="ResumeAsync">Resume with this message</button></LiveOnly></div>
         }
         @if (session.Commands.Count > 0)
         {
@@ -45,7 +45,7 @@
 
     private bool UnderWay => Session?.Commands.Any(command => command.CompletedAt is null) ?? false;
 
-    private Task TypeAsync(string? text) => TextChanged.InvokeAsync(text);
+    public static string StorageKey(string sessionId) => UnsentText.Key(UnsentText.ResumeBox, sessionId);
 
     private async Task ResumeAsync()
     {

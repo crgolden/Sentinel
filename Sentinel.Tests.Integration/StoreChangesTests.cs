@@ -2,6 +2,7 @@ namespace Sentinel.Tests.Integration;
 
 using System.Collections.Concurrent;
 using Microsoft.Extensions.DependencyInjection;
+using Sentinel.Approvals;
 using Sentinel.Investigations;
 using Sentinel.RunQueues;
 using Sentinel.RunResults;
@@ -90,6 +91,16 @@ public sealed class StoreChangesTests : IDisposable
         await _factory.Services.GetRequiredService<IMachineInvestigationStore>().ReportAsync(_factory.FirstMachine, [], TestContext.Current.CancellationToken);
 
         Assert.Contains(new StoreChange(StoreArea.Investigations, _factory.FirstMachine), _announced);
+    }
+
+    [Fact]
+    public async Task Record_AuditEntry_AnnouncesIt()
+    {
+        var entry = new AuditEntry(Generated.NewUtcTimestamp(), Generated.NewUserId(), AuditAction.MessageDispatched, _sessionId, null, null);
+
+        await _factory.Services.GetRequiredService<IAuditLog>().RecordAsync(entry);
+
+        Assert.Contains(new StoreChange(StoreArea.Audit, entry.TargetId), _announced);
     }
 
     public void Dispose() => _changes.Changed -= _announced.Enqueue;

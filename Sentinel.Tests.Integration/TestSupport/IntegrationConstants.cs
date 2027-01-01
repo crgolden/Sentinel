@@ -4,6 +4,16 @@ internal static class IntegrationConstants
 {
     internal const string Stylesheet = "/app.css";
 
+    internal const string ConnectionScript = "/connection.js";
+
+    internal const string AntiforgeryField = "__RequestVerificationToken";
+
+    internal const string FormFieldPattern = "name=\"{0}\" value=\"(?<{0}>[^\"]*)\"";
+
+    internal const string BrowserLineEnding = "\r\n";
+
+    internal const string StoredLineEnding = "\n";
+
     internal const string ThemeToken = "--color-accent";
 
     internal const string CollectionName = "Integration";

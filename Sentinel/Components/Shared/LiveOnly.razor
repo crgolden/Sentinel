@@ -1,0 +1,7 @@
+<fieldset class="contents" disabled="@(!RendererInfo.IsInteractive)">@ChildContent</fieldset>
+
+@code {
+    [Parameter]
+    [EditorRequired]
+    public RenderFragment? ChildContent { get; set; }
+}

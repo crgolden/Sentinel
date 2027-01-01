@@ -34,13 +34,18 @@
         }
     </ul>
     <form class="@Styles.Body" @onsubmit="SendAsync" id="chat-form">
-        <textarea rows="2" aria-label="Your message" id="chat-input" @bind="Draft" @bind:event="oninput" disabled="@(!CanSend)"></textarea>
+        @if (Conversation is { } conversation)
+        {
+            <UnsentTextArea @key="conversation" Id="chat-input" StorageKey="@StorageKey(conversation)" Placeholder="Your message" Rows="2" Disabled="!CanSend" @bind-Value="Draft" />
+        }
         <div class="@Styles.Row">
-            <button type="submit" class="@Styles.Primary" id="chat-send" disabled="@(!CanSend || IsNullOrWhiteSpace(Draft))">Send</button>
-            @if (IsRunning)
-            {
-                <button type="button" class="@Styles.Dangerous" id="chat-cancel" @onclick="Cancel">Cancel</button>
-            }
+            <LiveOnly>
+                <button type="submit" class="@Styles.Primary" id="chat-send" disabled="@(!CanSend || IsNullOrWhiteSpace(Draft))">Send</button>
+                @if (IsRunning)
+                {
+                    <button type="button" class="@Styles.Dangerous" id="chat-cancel" @onclick="Cancel">Cancel</button>
+                }
+            </LiveOnly>
         </div>
     </form>
 </section>

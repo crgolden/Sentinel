@@ -2,8 +2,10 @@ namespace Sentinel.Tests.Unit.Components;
 
 using Bunit;
 using Moq;
+using Sentinel.Approvals;
 using Sentinel.Components.Pages;
 using Sentinel.Components.Shared;
+using Sentinel.Feeds;
 using Sentinel.Investigations;
 using Sentinel.RunQueues;
 using Sentinel.Sessions;
@@ -151,6 +153,38 @@ public sealed class LivePagesTests : IDisposable
 
         // Assert
         Assert.NotNull(cut.WaitForElement("#investigation-title"));
+    }
+
+    [Fact]
+    public void ArtifactsPage_NewArtifact_ShowsItWithoutAReload()
+    {
+        // Arrange
+        var listener = ListenerFixtures.Online(ListenerFixtures.Definition());
+        var item = new ArtifactItem(Generated.NewLettersOnlyToken(), Generated.NewDisplayName(), ArtifactKind.Snapshot, Generated.NewUtcTimestamp(), null, null, null);
+        _harness.Listeners(listener);
+        _harness.Feeds.SetupSequence(feeds => feeds.GetArtifactsAsync(listener.Id)).ReturnsAsync((ArtifactFeed?)null).ReturnsAsync(new ArtifactFeed { GeneratedAt = Generated.NewUtcTimestamp(), Items = [item] });
+        var cut = _harness.Context.Render<ArtifactsPage>();
+
+        // Act
+        _harness.Changes.Announce(StoreArea.Feeds, listener.Id);
+
+        // Assert
+        Assert.NotNull(cut.WaitForElement($"#{DisplayMapper.ElementId(ElementIds.Artifact, item.Id)}"));
+    }
+
+    [Fact]
+    public void AuditLogPage_NewEntry_ShowsItWithoutAReload()
+    {
+        // Arrange
+        var entry = new AuditEntry(Generated.NewUtcTimestamp(), _harness.OperatorId, AuditAction.MessageDispatched, Generated.NewLettersOnlyToken(), null, null);
+        _harness.Audit.SetupSequence(audit => audit.ReadLatestAsync(It.IsAny<int>())).ReturnsAsync([]).ReturnsAsync([entry]);
+        var cut = _harness.Context.Render<AuditLogPage>();
+
+        // Act
+        _harness.Changes.Announce(StoreArea.Audit, entry.TargetId);
+
+        // Assert
+        cut.WaitForAssertion(() => Assert.Contains(entry.TargetId, cut.Markup, StringComparison.Ordinal));
     }
 
     [Fact]

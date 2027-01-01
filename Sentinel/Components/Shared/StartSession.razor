@@ -1,6 +1,7 @@
 @using System.Data.Common
 @inherits LiveComponentBase
 @inject IOperatorSessionStore Store
+@inject UnsentText Unsent
 
 @if (Machines.Count > 0)
 {
@@ -10,20 +11,22 @@
         {
             <p class="@Styles.Notice" role="status" id="start-message">@message</p>
         }
-        <select aria-label="Machine" id="start-machine" @bind="MachineId">
-            @foreach (var machineId in Machines.Select(machine => machine.Id))
-            {
-                <option value="@machineId">@machineId</option>
-            }
-        </select>
+        <LiveOnly>
+            <select aria-label="Machine" id="start-machine" @bind="MachineId">
+                @foreach (var machineId in Machines.Select(machine => machine.Id))
+                {
+                    <option value="@machineId">@machineId</option>
+                }
+            </select>
+        </LiveOnly>
         <div class="@Styles.Block">
             @foreach (var machine in Machines)
             {
                 <MachineReported @key="machine.Id" Machine="machine" />
             }
         </div>
-        <textarea rows="2" placeholder="What it should do" aria-label="What it should do" id="start-text" @bind="Text" @bind:event="oninput"></textarea>
-        <div class="@Styles.Row"><button type="button" class="@Styles.Primary" id="start-submit" disabled="@(Starting || IsNullOrWhiteSpace(Text))" @onclick="StartAsync">Start</button></div>
+        <UnsentTextArea Id="start-text" StorageKey="@StorageKey" Placeholder="What it should do" Rows="2" @bind-Value="Text" />
+        <div class="@Styles.Row"><LiveOnly><button type="button" class="@Styles.Primary" id="start-submit" disabled="@(Starting || IsNullOrWhiteSpace(Text))" @onclick="StartAsync">Start</button></LiveOnly></div>
         @if (Commands.Count > 0)
         {
             <details class="@Styles.Fold">
@@ -35,6 +38,8 @@
 }
 
 @code {
+    private static readonly string StorageKey = UnsentText.Key(UnsentText.StartBox);
+
     private IReadOnlyList<MachineStatus> Machines { get; set; } = [];
 
     private IReadOnlyList<SessionCommand> Commands { get; set; } = [];
@@ -74,6 +79,7 @@
         {
             await Store.StartAsync(OperatorId, machineId, text.Trim(), CancellationToken.None);
             Text = null;
+            await Unsent.ForgetAsync(StorageKey);
             Message = DisplayMapper.CommandSentMessage;
         });
         Starting = false;

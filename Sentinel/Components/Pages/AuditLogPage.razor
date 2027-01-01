@@ -1,5 +1,5 @@
 @page "/audit-log"
-@inherits OperatorComponentBase
+@inherits LiveComponentBase
 @inject IAuditReader Audit
 
 <PageTitle>Audit log</PageTitle>
@@ -38,5 +38,7 @@
 
     private IReadOnlyList<AuditEntry> Entries { get; set; } = [];
 
-    protected override async Task OnOperatorReadyAsync() => Entries = await Audit.ReadLatestAsync(PageSize);
+    protected override bool Shows(StoreChange change) => change.Area == StoreArea.Audit;
+
+    protected override async Task LoadAsync() => Entries = await Audit.ReadLatestAsync(PageSize);
 }

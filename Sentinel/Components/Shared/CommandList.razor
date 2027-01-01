@@ -17,7 +17,7 @@
             }
             @if (command is { TakenAt: null, CompletedAt: null })
             {
-                <div class="@Styles.Row"><button type="button" id="@DisplayMapper.ElementId(ElementIds.CommandCancel, command.Id)" @onclick="() => OnCancel.InvokeAsync(command.Id)">Cancel</button></div>
+                <div class="@Styles.Row"><LiveOnly><button type="button" id="@DisplayMapper.ElementId(ElementIds.CommandCancel, command.Id)" @onclick="() => OnCancel.InvokeAsync(command.Id)">Cancel</button></LiveOnly></div>
             }
         </li>
     }

@@ -291,12 +291,11 @@ public sealed class PostgresSessionStore(NpgsqlDataSource dataSource, TimeProvid
             Text(permission.Detail));
     }
 
-    public Task AskAsync(Guid operatorId, string sessionId, string question, CancellationToken cancellationToken)
+    public Task AskAsync(Guid operatorId, string sessionId, Guid askId, string question, CancellationToken cancellationToken)
     {
         var at = StorableNow();
-        var id = Guid.CreateVersion7();
-        var signature = signer.Ask(sessionId, id, question, at);
-        return ChangeAsync(sessionId, SessionSql.Ask, cancellationToken, Text(sessionId), Id(id), Text(question), Instant(at), Id(operatorId), Text(signature.Signed), Text(signature.Value));
+        var signature = signer.Ask(sessionId, askId, question, at);
+        return ChangeAsync(sessionId, SessionSql.Ask, cancellationToken, Text(sessionId), Id(askId), Text(question), Instant(at), Id(operatorId), Text(signature.Signed), Text(signature.Value));
     }
 
     public Task<bool> MarkCommittedAsync(Guid operatorId, string sessionId, string commitMessageId, string message, CancellationToken cancellationToken) =>

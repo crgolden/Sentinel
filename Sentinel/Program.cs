@@ -158,6 +158,8 @@ try
         .AddSingleton<SessionActivity>()
         .AddSingleton<StoreChanges>()
         .AddScoped<UnsentText>()
+        .AddMemoryCache()
+        .AddSingleton<CarriedSessions>()
         .AddSingleton(_ => new OperatorSigner(operatorSigningKey))
         .AddSingleton(Options.Create(Section<CommandExpiryOptions>(builder.Configuration)))
         .AddSingleton<PostgresSessionStore>()
@@ -307,6 +309,7 @@ try
             new AuthenticationProperties { RedirectUri = EndpointRoutes.Root },
             [CookieAuthenticationDefaults.AuthenticationScheme, OpenIdConnectDefaults.AuthenticationScheme]))
         .RequireAuthorization();
+    app.MapOperatorEndpoints();
     app.MapSessionEndpoints();
     app.MapSessionStateEndpoints();
     app.MapMachineStatusEndpoints();

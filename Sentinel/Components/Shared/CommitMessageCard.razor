@@ -1,7 +1,7 @@
 @using Microsoft.JSInterop
 @inject IJSRuntime Browser
 
-@if (Commit is { } commit)
+@if (Commit is { } commit && SessionId is { } sessionId)
 {
     var facts = CommitFacts.Of(commit.Detail);
     <article class="@(commit.IsCommitted ? Styles.CardSettled : Styles.CardWaiting)" id="@DisplayMapper.ElementId(ElementIds.CommitMessageCard, commit.Id)">
@@ -46,14 +46,22 @@
         }
         <pre class="@Styles.Message">@commit.Message</pre>
         <div class="@Styles.Row">
-            <button type="button" class="@Styles.Primary" id="@DisplayMapper.ElementId(ElementIds.CommitCopy, commit.Id)" @onclick="CopyAsync">Copy message</button>
-            @if (!commit.IsCommitted)
+            <LiveOnly><button type="button" class="@Styles.Primary" id="@DisplayMapper.ElementId(ElementIds.CommitCopy, commit.Id)" @onclick="CopyAsync">Copy message</button></LiveOnly>
+            @if (commit.LandedAt is null)
             {
-                <button type="button" id="@DisplayMapper.ElementId(ElementIds.CommitMark, commit.Id)" disabled="@Busy" @onclick="MarkAsync">Committed</button>
-            }
-            else if (commit.LandedAt is null)
-            {
-                <button type="button" id="@DisplayMapper.ElementId(ElementIds.CommitMarkUndo, commit.Id)" disabled="@Busy" @onclick="TakeBackAsync">Undo mark</button>
+                <form method="post" action="@OperatorEndpoints.Address(sessionId, commit.IsCommitted ? OperatorEndpoints.MarksTakenBackSegment : OperatorEndpoints.MarksSegment)" @onsubmit="commit.IsCommitted ? TakeBackAsync : MarkAsync" id="@DisplayMapper.ElementId(ElementIds.CommitMarkForm, commit.Id)">
+                    <AntiforgeryToken />
+                    <input type="hidden" name="@nameof(CommitMarkForm.CommitMessageId)" value="@commit.Id" />
+                    <input type="hidden" name="@nameof(CommitMarkForm.Shown)" value="@ShownContent.Write(commit.Message)" />
+                    @if (commit.IsCommitted)
+                    {
+                        <button type="submit" id="@DisplayMapper.ElementId(ElementIds.CommitMarkUndo, commit.Id)" disabled="@Busy">Undo mark</button>
+                    }
+                    else
+                    {
+                        <button type="submit" id="@DisplayMapper.ElementId(ElementIds.CommitMark, commit.Id)" disabled="@Busy">Committed</button>
+                    }
+                </form>
             }
             @if (Copied is { } copied)
             {
@@ -64,6 +72,10 @@
 }
 
 @code {
+    [Parameter]
+    [EditorRequired]
+    public string? SessionId { get; set; }
+
     [Parameter]
     [EditorRequired]
     public CommitMessage? Commit { get; set; }

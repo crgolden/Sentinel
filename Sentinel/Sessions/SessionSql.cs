@@ -95,6 +95,7 @@ internal static class SessionSql
         WITH next AS (UPDATE operator_changes SET revision = revision + 1 RETURNING revision)
         INSERT INTO session_asks (session_id, id, question, asked_at, asked_by, signed, signature, revision)
         SELECT $1, $2, $3, $4, $5, $6, $7, next.revision FROM next
+        ON CONFLICT (session_id, id) DO NOTHING
         """;
 
     internal const string Land = """

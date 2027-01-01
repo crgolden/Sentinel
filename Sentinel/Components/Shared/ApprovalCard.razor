@@ -1,3 +1,5 @@
+@inject UnsentText Unsent
+
 @if (Approval is { } approval)
 {
     <article class="@Styles.CardWaiting" id="@DisplayMapper.ElementId(ElementIds.ApprovalCard, approval.Id)">
@@ -14,10 +16,12 @@
             }
         </div>
         <pre class="@Styles.Message" id="@DisplayMapper.ElementId(ElementIds.ApprovalArguments, approval.Id)">@approval.ArgumentsJson</pre>
-        <input placeholder="Reason (optional)" aria-label="Reason" id="@DisplayMapper.ElementId(ElementIds.ApprovalReason, approval.Id)" @bind="Reason" />
+        <UnsentTextArea Id="@DisplayMapper.ElementId(ElementIds.ApprovalReason, approval.Id)" StorageKey="@StorageKey(approval)" Placeholder="Reason (optional)" Rows="2" @bind-Value="Reason" />
         <div class="@Styles.Row">
-            <button type="button" class="@Styles.Primary" id="@DisplayMapper.ElementId(ElementIds.Approve, approval.Id)" disabled="@Busy" @onclick="() => DecideAsync(true)">Approve</button>
-            <button type="button" class="@Styles.Dangerous" id="@DisplayMapper.ElementId(ElementIds.Reject, approval.Id)" disabled="@Busy" @onclick="() => DecideAsync(false)">Reject</button>
+            <LiveOnly>
+                <button type="button" class="@Styles.Primary" id="@DisplayMapper.ElementId(ElementIds.Approve, approval.Id)" disabled="@Busy" @onclick="() => DecideAsync(true)">Approve</button>
+                <button type="button" class="@Styles.Dangerous" id="@DisplayMapper.ElementId(ElementIds.Reject, approval.Id)" disabled="@Busy" @onclick="() => DecideAsync(false)">Reject</button>
+            </LiveOnly>
         </div>
     </article>
 }
@@ -35,6 +39,8 @@
 
     public bool Busy { get; private set; }
 
+    private static string StorageKey(PendingApproval approval) => UnsentText.Key(UnsentText.ApprovalBox, approval.Id.ToString());
+
     private async Task DecideAsync(bool approved)
     {
         if (Approval is not { } approval)
@@ -44,6 +50,7 @@
 
         Busy = true;
         await OnDecided.InvokeAsync(new ApprovalDecision(approval.Id, approved, Reason));
+        await Unsent.ForgetAsync(StorageKey(approval));
         Busy = false;
     }
 }

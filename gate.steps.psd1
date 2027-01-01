@@ -20,7 +20,8 @@
             Run    = @(
                 'dotnet-sonarscanner', 'begin', '/k:{sonarProject}', '/o:crgolden', '/d:sonar.host.url=https://sonarcloud.io',
                 '/d:sonar.cs.opencover.reportsPaths=coverage.opencover.xml', '/d:sonar.cs.vscoveragexml.reportsPaths=coverage-integration.xml',
-                '/d:sonar.exclusions=**/bin/**,**/obj/**', '/d:sonar.coverage.exclusions=**/Program.cs,**/gate.ps1,**/gate.steps.psd1,scripts/gate/**',
+                '/d:sonar.javascript.lcov.reportPaths=coverage-scripts.info',
+                '/d:sonar.exclusions=**/bin/**,**/obj/**,**/node_modules/**', '/d:sonar.coverage.exclusions=**/Program.cs,**/gate.ps1,**/gate.steps.psd1,scripts/gate/**,**/*.test.js',
                 '/d:sonar.qualitygate.wait=true', '/d:sonar.scanner.skipJreProvisioning=true',
                 '/d:sonar.scm.use.blame.algorithm=GIT_NATIVE_BLAME', '/d:sonar.branch.name={sonarBranch}'
             )
@@ -41,6 +42,15 @@
             Check  = @{ Sarif = '{output}\sentinel-inspect.sarif' }
         }
         @{
+            Name   = 'Run script tests with coverage'
+            Needs  = @('Build with dotnet')
+            Inputs = @('Sentinel/wwwroot/*.js', 'Sentinel/ScriptTests/*', 'Sentinel/package.json', 'Sentinel/package-lock.json')
+            Run    = @(
+                'node', '--test', '--experimental-test-coverage', '--test-coverage-exclude=**/*.test.js', '--test-reporter=spec', '--test-reporter-destination=stdout',
+                '--test-reporter=lcov', '--test-reporter-destination=coverage-scripts.info', 'Sentinel/ScriptTests/*.test.js'
+            )
+        }
+        @{
             Name   = 'Run unit tests with coverage'
             Needs  = @('Build with dotnet', 'Restore local tools')
             Inputs = @('*', '!Sentinel.Tests.Integration/*')
@@ -52,7 +62,7 @@
                 '--exclude-by-attribute', 'GeneratedCodeAttribute', '--exclude-by-file', '**/obj/**', '--exclude-by-file', '**/Program.cs',
                 '--does-not-return-attribute', 'DoesNotReturnAttribute', '--include', '[Sentinel]*', '--include', '[Sentinel.Machine]*', '--include', '[Sentinel.Listeners.Caretaker]*'
             )
-            Check  = @{ Trx = 'Sentinel.Tests.Unit\bin\Release\net11.0\TestResults\unit-tests.trx'; Floor = 508 }
+            Check  = @{ Trx = 'Sentinel.Tests.Unit\bin\Release\net11.0\TestResults\unit-tests.trx'; Floor = 531 }
         }
         @{
             Name        = 'Run integration tests with coverage'
@@ -65,7 +75,7 @@
                 'dotnet test --project Sentinel.Tests.Integration --no-build --configuration Release -- --filter-trait Category=Integration --report-xunit-trx --report-xunit-trx-filename integration-tests.trx --results-directory=Sentinel.Tests.Integration/bin/Release/net11.0/TestResults',
                 '-f', 'xml', '-o', 'coverage-integration.xml', '-s', 'coverage.settings.xml'
             )
-            Check       = @{ Trx = 'Sentinel.Tests.Integration\bin\Release\net11.0\TestResults\integration-tests.trx'; Floor = 145 }
+            Check       = @{ Trx = 'Sentinel.Tests.Integration\bin\Release\net11.0\TestResults\integration-tests.trx'; Floor = 153 }
         }
         @{ Name = 'dotnet publish'; Delivery = $true }
         @{

@@ -114,7 +114,7 @@ public sealed class SharedComponentTests : IDisposable
         var cut = _harness.Context.Render<ApprovalCard>(parameters => parameters
             .Add(p => p.Approval, approval)
             .Add(p => p.OnDecided, decision => decisions.Add(decision)));
-        cut.Find($"#{DisplayMapper.ElementId(ElementIds.ApprovalReason, approval.Id)}").Change(reason);
+        cut.Find($"#{DisplayMapper.ElementId(ElementIds.ApprovalReason, approval.Id)}").Input(reason);
 
         // Act
         cut.Find($"#{DisplayMapper.ElementId(ElementIds.Approve, approval.Id)}").Click();
@@ -133,7 +133,7 @@ public sealed class SharedComponentTests : IDisposable
         var cut = _harness.Context.Render<ApprovalCard>(parameters => parameters
             .Add(p => p.Approval, approval)
             .Add(p => p.OnDecided, decision => decisions.Add(decision)));
-        cut.Find($"#{DisplayMapper.ElementId(ElementIds.ApprovalReason, approval.Id)}").Change(reason);
+        cut.Find($"#{DisplayMapper.ElementId(ElementIds.ApprovalReason, approval.Id)}").Input(reason);
 
         // Act
         cut.Find($"#{DisplayMapper.ElementId(ElementIds.Reject, approval.Id)}").Click();

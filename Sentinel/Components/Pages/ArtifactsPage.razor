@@ -1,5 +1,5 @@
 @page "/artifacts"
-@inherits OperatorComponentBase
+@inherits LiveComponentBase
 @inject IListenerDirectory Directory
 @inject IFeedReader Feeds
 
@@ -24,7 +24,9 @@
 @code {
     private IReadOnlyList<ArtifactGroup> Groups { get; set; } = [];
 
-    protected override async Task OnOperatorReadyAsync()
+    protected override bool Shows(StoreChange change) => change.Area == StoreArea.Feeds;
+
+    protected override async Task LoadAsync()
     {
         List<ArtifactGroup> groups = [];
         foreach (var listener in Directory.Listeners)

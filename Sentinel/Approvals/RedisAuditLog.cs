@@ -4,12 +4,15 @@ using System.Text.Json;
 using Sentinel.Conversations;
 using StackExchange.Redis;
 
-public sealed class RedisAuditLog(IDatabase database) : IAuditLog
+public sealed class RedisAuditLog(IDatabase database, StoreChanges changes) : IAuditLog
 {
     internal const string EntryField = "entry";
 
-    public Task RecordAsync(AuditEntry entry) =>
-        database.StreamAddAsync(RedisKeys.Audit, EntryField, JsonSerializer.Serialize(entry, SentinelJson.Options));
+    public async Task RecordAsync(AuditEntry entry)
+    {
+        await database.StreamAddAsync(RedisKeys.Audit, EntryField, JsonSerializer.Serialize(entry, SentinelJson.Options));
+        changes.Announce(StoreArea.Audit, entry.TargetId);
+    }
 
     public async Task<IReadOnlyList<AuditEntry>> ReadLatestAsync(int count)
     {

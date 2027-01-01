@@ -87,6 +87,11 @@ jobs:
         with:
           dotnet-version: '11.x'
 
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
       - name: Cache dotnet global tools
         id: cache-dotnet-tools
         uses: actions/cache@v5
@@ -113,8 +118,9 @@ jobs:
           /d:sonar.host.url="https://sonarcloud.io"
           /d:sonar.cs.opencover.reportsPaths="coverage.opencover.xml"
           /d:sonar.cs.vscoveragexml.reportsPaths="coverage-integration.xml"
-          /d:sonar.exclusions="**/bin/**,**/obj/**"
-          /d:sonar.coverage.exclusions="**/Program.cs,**/gate.ps1,**/gate.steps.psd1,scripts/gate/**"
+          /d:sonar.javascript.lcov.reportPaths="coverage-scripts.info"
+          /d:sonar.exclusions="**/bin/**,**/obj/**,**/node_modules/**"
+          /d:sonar.coverage.exclusions="**/Program.cs,**/gate.ps1,**/gate.steps.psd1,scripts/gate/**,**/*.test.js"
           /d:sonar.qualitygate.wait=true
           /d:sonar.scanner.skipJreProvisioning=true
           /d:sonar.scm.use.blame.algorithm=GIT_NATIVE_BLAME
@@ -136,6 +142,13 @@ jobs:
             Write-Output "::error file=$($location.artifactLocation.uri),line=$($location.region.startLine)::$($result.ruleId) $($result.message.text)"
           }
           if ($results.Count -gt 0) { exit 1 }
+
+      - name: Run script tests with coverage
+        run: >
+          node --test --experimental-test-coverage "--test-coverage-exclude=**/*.test.js"
+          --test-reporter=spec --test-reporter-destination=stdout
+          --test-reporter=lcov --test-reporter-destination=coverage-scripts.info
+          "Sentinel/ScriptTests/*.test.js"
 
       - name: Run unit tests with coverage
         run: >

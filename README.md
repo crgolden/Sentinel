@@ -459,6 +459,7 @@ in a plain clone, it stops at once with `GATE: FAILED` and records nothing. To g
 dotnet tool restore
 dotnet build --no-incremental --configuration Release -warnaserror
 dotnet jb inspectcode Sentinel.slnx --no-build -e=WARNING --output=inspectcode.sarif
+node --test "Sentinel/ScriptTests/*.test.js"
 dotnet test --project Sentinel.Tests.Unit --no-build --configuration Release -- --filter-trait "Category=Unit"
 dotnet test --project Sentinel.Tests.Integration --no-build --configuration Release -- --filter-trait "Category=Integration"
 ```
@@ -483,7 +484,7 @@ The identity provider needs, before the first deployment:
 The GitHub Actions workflow runs on pushes to `main`, pull requests and manual dispatch.
 
 1. Builds the solution under a SonarCloud analysis, then runs `jb inspectcode`.
-2. Runs the unit tests with coverage.
+2. Runs the script tests and the unit tests with coverage.
 3. Runs the integration tests against the Redis named by `REDIS_HOST` and a PostgreSQL service
    container (on push to `main` and `workflow_dispatch`).
 4. Publishes the app for `win-x86` (the Free tier runs 32-bit) and uploads the artifact.

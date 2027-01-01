@@ -9,4 +9,5 @@ public enum StoreArea
     Investigations,
     Feeds,
     Machines,
+    Audit,
 }

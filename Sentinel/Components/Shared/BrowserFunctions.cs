@@ -7,4 +7,8 @@ public static class BrowserFunctions
     public const string DateTimeFormat = "Intl.DateTimeFormat";
 
     public const string ResolvedOptions = "resolvedOptions";
+
+    public const string FindTyped = "sessionStorage.getItem";
+
+    public const string ForgetTyped = "sessionStorage.removeItem";
 }

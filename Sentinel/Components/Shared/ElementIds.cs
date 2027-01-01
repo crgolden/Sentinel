@@ -156,7 +156,15 @@ public static class ElementIds
 
     public const string ConnectionNotice = "connection-notice";
 
-    public const string ConnectionReload = "connection-reload";
+    public const string ReconnectNotice = "components-reconnect-modal";
+
+    public const string QuestionOptions = "question-options";
+
+    public const string QuestionForm = "question-form";
+
+    public const string SessionAskReadForm = "session-ask-read-form";
+
+    public const string CommitMarkForm = "commit-mark-form";
 
     public const string FrameworkErrorNotice = "blazor-error-ui";
 

@@ -18,7 +18,11 @@
             </div>
             @if (ask.ReadAt is null)
             {
-                <div class="@Styles.Row"><button type="button" id="@DisplayMapper.ElementId(ElementIds.SessionAskRead, ask.Id)" @onclick="() => OnRead.InvokeAsync(ask.Id)">Mark read</button></div>
+                <form class="@Styles.Row" method="post" action="@OperatorEndpoints.Address(ask.SessionId, OperatorEndpoints.ReadSegment)" @onsubmit="() => OnRead.InvokeAsync(ask.Id)" id="@DisplayMapper.ElementId(ElementIds.SessionAskReadForm, ask.Id)">
+                    <AntiforgeryToken />
+                    <input type="hidden" name="@nameof(ReadForm.AskId)" value="@ask.Id" />
+                    <button type="submit" id="@DisplayMapper.ElementId(ElementIds.SessionAskRead, ask.Id)">Mark read</button>
+                </form>
             }
         }
         else

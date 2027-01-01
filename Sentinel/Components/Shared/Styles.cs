@@ -14,7 +14,15 @@ public static class Styles
 
     public const string Muted = "m-0 text-[0.82rem] text-muted wrap-anywhere";
 
-    public const string CrashNotice = "bg-surface text-critical border-b border-critical px-4 py-3";
+    public const string CrashNotice = "bg-surface text-critical border-b border-critical px-4 py-3 [body:has(#connection-notice)_&]:hidden!";
+
+    public const string Connected = Stack + " in-data-dropped:[&_button]:opacity-55 in-data-dropped:[&_button]:cursor-default";
+
+    public const string ConnectionBadge = Floating + " starting:opacity-0";
+
+    public const string DroppedBadge = Floating + " hidden in-data-dropped:block in-data-dropped:starting:opacity-0";
+
+    public const string Floating = "fixed bottom-4 right-4 z-20 m-0 max-w-[36ch] bg-surface border border-rule border-l-4 border-l-wait rounded-md px-3.5 py-2.5 text-[0.85rem] text-ink-2 shadow-sm transition-opacity delay-1000";
 
     public const string FloatingNotice = Notice + " sticky top-2 z-10 shadow-sm";
 

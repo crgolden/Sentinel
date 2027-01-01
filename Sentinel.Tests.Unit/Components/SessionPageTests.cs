@@ -133,7 +133,7 @@ public sealed class SessionPageTests : IDisposable
         // Arrange
         var session = Known(SessionFixtures.Detail());
         var ask = Generated.NewMessageText();
-        _harness.Sessions.Setup(store => store.AskAsync(_harness.OperatorId, session.Summary.Id, ask, It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
+        _harness.Sessions.Setup(store => store.AskAsync(_harness.OperatorId, session.Summary.Id, It.IsAny<Guid>(), ask, It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
         var cut = Render(session.Summary.Id);
 
         // Act
@@ -141,7 +141,7 @@ public sealed class SessionPageTests : IDisposable
         cut.Find("#ask-submit").Click();
 
         // Assert
-        _harness.Sessions.Verify(store => store.AskAsync(_harness.OperatorId, session.Summary.Id, ask, It.IsAny<CancellationToken>()), Times.Once);
+        _harness.Sessions.Verify(store => store.AskAsync(_harness.OperatorId, session.Summary.Id, It.IsAny<Guid>(), ask, It.IsAny<CancellationToken>()), Times.Once);
         Assert.True(cut.Find("#ask-submit").HasAttribute(AttributeNames.Disabled));
         Assert.Equal(DisplayMapper.AskSentMessage, cut.Find("#session-message").TextContent);
     }
@@ -153,7 +153,7 @@ public sealed class SessionPageTests : IDisposable
         var session = Known(SessionFixtures.Detail());
         var ask = Generated.NewMessageText();
         var saving = new TaskCompletionSource();
-        _harness.Sessions.Setup(store => store.AskAsync(_harness.OperatorId, session.Summary.Id, ask, It.IsAny<CancellationToken>())).Returns(saving.Task);
+        _harness.Sessions.Setup(store => store.AskAsync(_harness.OperatorId, session.Summary.Id, It.IsAny<Guid>(), ask, It.IsAny<CancellationToken>())).Returns(saving.Task);
         var cut = Render(session.Summary.Id);
         cut.Find("#ask-text").Input(ask);
         var submit = cut.Find("#ask-submit");
@@ -163,7 +163,7 @@ public sealed class SessionPageTests : IDisposable
         submit.Click();
 
         // Assert
-        _harness.Sessions.Verify(store => store.AskAsync(_harness.OperatorId, session.Summary.Id, ask, It.IsAny<CancellationToken>()), Times.Once);
+        _harness.Sessions.Verify(store => store.AskAsync(_harness.OperatorId, session.Summary.Id, It.IsAny<Guid>(), ask, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
@@ -172,7 +172,7 @@ public sealed class SessionPageTests : IDisposable
         // Arrange
         var session = Known(SessionFixtures.Detail());
         var ask = Generated.NewMessageText();
-        _harness.Sessions.Setup(store => store.AskAsync(_harness.OperatorId, session.Summary.Id, ask, It.IsAny<CancellationToken>())).ThrowsAsync(new NpgsqlException());
+        _harness.Sessions.Setup(store => store.AskAsync(_harness.OperatorId, session.Summary.Id, It.IsAny<Guid>(), ask, It.IsAny<CancellationToken>())).ThrowsAsync(new NpgsqlException());
         var cut = Render(session.Summary.Id);
 
         // Act

@@ -3,8 +3,11 @@ namespace Sentinel.Tests.Unit.TestSupport;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using Bunit;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.AspNetCore.Components.Server.ProtectedBrowserStorage;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
@@ -41,7 +44,11 @@ internal sealed class ComponentHarness : IDisposable
         Context.Services.AddSingleton<IDataProtectionProvider, EphemeralDataProtectionProvider>();
         Context.Services.AddScoped<ProtectedLocalStorage>();
         Context.Services.AddScoped<UnsentText>();
+        Context.Services.AddSingleton(Carried);
+        Context.Services.AddSingleton<AntiforgeryStateProvider, NoAntiforgery>();
         BrowserHolds(null);
+        TabHolds(null);
+        Context.JSInterop.SetupVoid(BrowserFunctions.ForgetTyped, _ => true).SetVoidResult();
         BrowserReads(ReaderClocks.Settings(ReaderClocks.Clock()));
         Context.JSInterop.SetupVoid(BrowserStorageConstants.SetItem, _ => true).SetVoidResult();
         Context.JSInterop.SetupVoid(BrowserStorageConstants.RemoveItem, _ => true).SetVoidResult();
@@ -52,6 +59,7 @@ internal sealed class ComponentHarness : IDisposable
         authorization.SetClaims(
             new Claim(JwtRegisteredClaimNames.Sub, OperatorId.ToString()),
             new Claim(AuthorizationPolicies.RoleClaimType, AuthorizationPolicies.OperatorRole));
+        Context.Renderer.SetRendererInfo(new RendererInfo(Generated.NewLettersOnlyToken(), true));
     }
 
     internal BunitContext Context { get; }
@@ -84,12 +92,17 @@ internal sealed class ComponentHarness : IDisposable
 
     internal StoreChanges Changes { get; } = new();
 
+    internal CarriedSessions Carried { get; } = new(new MemoryCache(new MemoryCacheOptions()));
+
     internal FakeTimeProvider Time { get; } = new(Generated.NewUtcTimestamp());
 
     public void Dispose() => Context.Dispose();
 
     internal void BrowserHolds(string? stored) =>
         Context.JSInterop.Setup<string?>(BrowserStorageConstants.GetItem, _ => true).SetResult(stored);
+
+    internal void TabHolds(string? typed) =>
+        Context.JSInterop.Setup<string?>(BrowserFunctions.FindTyped, _ => true).SetResult(typed);
 
     internal void BrowserReads(ReaderSettings settings) =>
         Context.JSInterop.SetupModule(BrowserFunctions.DateTimeFormat, []).Setup<ReaderSettings>(BrowserFunctions.ResolvedOptions).SetResult(settings);

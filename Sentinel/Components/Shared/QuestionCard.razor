@@ -21,21 +21,27 @@
             <div class="@Styles.Block"><span class="@Styles.Label">Why only you can decide</span><p class="@Styles.Text">@question.Authority</p></div>
             @if (question.Options.Count > 0)
             {
-                <div class="@Styles.Row">
+                <form class="@Styles.Row" method="post" action="@Address(question)" id="@DisplayMapper.ElementId(ElementIds.QuestionOptions, question.Id)">
+                    <AntiforgeryToken />
+                    <input type="hidden" name="@nameof(AnswerForm.Shown)" value="@ShownContent.Write(question)" />
                     @foreach (var (index, option) in question.Options.Index())
                     {
-                        <button type="button" class="@(index == 0 ? Styles.Primary : null)" id="@DisplayMapper.ElementId(DisplayMapper.ElementId(ElementIds.QuestionOption, question.Id), index)" disabled="@Busy" @onclick="() => SendAsync(question, option)">@option</button>
+                        <button type="submit" name="@nameof(AnswerForm.Answer)" value="@option" class="@(index == 0 ? Styles.Primary : null)" id="@DisplayMapper.ElementId(DisplayMapper.ElementId(ElementIds.QuestionOption, question.Id), index)" disabled="@Busy" @onclick="() => SendAsync(question, option)" @onclick:preventDefault="true">@option</button>
+                    }
+                </form>
+            }
+            <form class="@Styles.Body" method="post" action="@Address(question)" @onsubmit="SubmitAsync" id="@DisplayMapper.ElementId(ElementIds.QuestionForm, question.Id)">
+                <AntiforgeryToken />
+                <input type="hidden" name="@nameof(AnswerForm.Shown)" value="@ShownContent.Write(question)" />
+                <UnsentTextArea Id="@DisplayMapper.ElementId(ElementIds.QuestionAnswer, question.Id)" Name="@nameof(AnswerForm.Answer)" StorageKey="@StorageKey(question)" Placeholder="Or write your own answer" Rows="3" @bind-Value="Answer" />
+                <div class="@Styles.Row">
+                    <button type="submit" id="@DisplayMapper.ElementId(ElementIds.QuestionSubmit, question.Id)" disabled="@(Busy || (RendererInfo.IsInteractive && IsNullOrWhiteSpace(Answer)))">Send answer</button>
+                    @if (Busy)
+                    {
+                        <span class="@Styles.Status" role="status">Saving</span>
                     }
                 </div>
-            }
-            <UnsentTextArea Id="@DisplayMapper.ElementId(ElementIds.QuestionAnswer, question.Id)" StorageKey="@StorageKey(question)" Placeholder="Or write your own answer" Rows="3" @bind-Value="Answer" />
-            <div class="@Styles.Row">
-                <button type="button" id="@DisplayMapper.ElementId(ElementIds.QuestionSubmit, question.Id)" disabled="@(Busy || IsNullOrWhiteSpace(Answer))" @onclick="SubmitAsync">Send answer</button>
-                @if (Busy)
-                {
-                    <span class="@Styles.Status" role="status">Saving</span>
-                }
-            </div>
+            </form>
         }
         else
         {
@@ -59,9 +65,11 @@
 
     private static string StorageKey(SessionQuestion question) => UnsentText.Key(question.SessionId, question.Id);
 
+    private static string Address(SessionQuestion question) => OperatorEndpoints.Address(question.SessionId, OperatorEndpoints.AnswersSegment);
+
     private async Task SubmitAsync()
     {
-        if (Question is not { } question || Answer is not { } answer || IsNullOrWhiteSpace(answer))
+        if (Busy || Question is not { } question || Answer is not { } answer || IsNullOrWhiteSpace(answer))
         {
             return;
         }

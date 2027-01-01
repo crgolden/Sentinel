@@ -339,7 +339,7 @@ public sealed class SessionApiTests(SentinelWebApplicationFactory factory)
     {
         using var client = Machine(factory.FirstMachine);
         await UploadAsync(client, SessionUploads.Empty());
-        await Operator.AskAsync(Generated.NewUserId(), _sessionId, Generated.NewMessageText(), TestContext.Current.CancellationToken);
+        await Operator.AskAsync(Generated.NewUserId(), _sessionId, Generated.NewUserId(), Generated.NewMessageText(), TestContext.Current.CancellationToken);
         var ask = Assert.Single((await ReadAsync()).Asks);
         await Operator.MarkReadAsync(_sessionId, ask.Id, TestContext.Current.CancellationToken);
         var unanswered = Assert.Single((await ReadAsync()).Asks);
@@ -388,7 +388,7 @@ public sealed class SessionApiTests(SentinelWebApplicationFactory factory)
         await UploadAsync(client, SessionUploads.Empty());
         var before = await ChangesAsync(client, IntegrationConstants.BeforeAnyChange);
         var text = Generated.NewMessageText();
-        await Operator.AskAsync(Generated.NewUserId(), _sessionId, text, TestContext.Current.CancellationToken);
+        await Operator.AskAsync(Generated.NewUserId(), _sessionId, Generated.NewUserId(), text, TestContext.Current.CancellationToken);
         var ask = Assert.Single((await ChangesAsync(client, before.Revision)).Asked);
         var reply = new AskReply(ask.Id, Generated.NewMessageText(), Generated.NewUtcTimestamp());
 

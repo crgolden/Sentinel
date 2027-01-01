@@ -3,18 +3,23 @@
 @inherits LiveComponentBase
 @inject IOperatorSessionStore Store
 @inject UnsentText Unsent
+@inject CarriedSessions Carried
+@inject NavigationManager Navigation
 
-<PageTitle>Session</PageTitle>
+<PageTitle>@DisplayMapper.SessionTitle(Session?.Summary)</PageTitle>
 
 <div class="@Styles.Column">
-    @if (!IsLoaded)
+    @if (Session is not { } session)
     {
-        <h1 id="session-loading">Loading session</h1>
-    }
-    else if (Session is not { } session)
-    {
-        <h1 id="session-missing">Unknown session</h1>
-        <p class="@Styles.Lede">No agent session with this id has reported.</p>
+        @if (IsLoaded)
+        {
+            <h1 id="session-missing">Unknown session</h1>
+            <p class="@Styles.Lede">No agent session with this id has reported.</p>
+        }
+        else
+        {
+            <h1 id="session-loading">Loading session</h1>
+        }
     }
     else
     {
@@ -59,10 +64,12 @@
         <section>
             <h2>Ask the session</h2>
             <p class="@Styles.Lede">Ask anything here instead of in chat, and the answer stays on this page. The session is told as soon as you ask, and questions you ask in chat are recorded here with their answers too.</p>
-            <div class="@Styles.Body">
-                <UnsentTextArea Id="ask-text" StorageKey="@UnsentText.Key(SessionId)" Placeholder="Your question for the session" Rows="2" @bind-Value="Ask" />
-                <div class="@Styles.Row"><button type="button" class="@Styles.Primary" id="ask-submit" disabled="@(Asking || IsNullOrWhiteSpace(Ask))" @onclick="AskAsync">Ask</button></div>
-            </div>
+            <form class="@Styles.Body" method="post" action="@OperatorEndpoints.Address(SessionId, OperatorEndpoints.AsksSegment)" @onsubmit="AskAsync" id="ask-form">
+                <AntiforgeryToken />
+                <input type="hidden" name="@nameof(AskForm.AskId)" value="@AskId" />
+                <UnsentTextArea Id="ask-text" Name="@nameof(AskForm.Question)" StorageKey="@UnsentText.Key(SessionId)" Placeholder="Your question for the session" Rows="2" @bind-Value="Ask" />
+                <div class="@Styles.Row"><button type="submit" class="@Styles.Primary" id="ask-submit" disabled="@(Asking || (RendererInfo.IsInteractive && IsNullOrWhiteSpace(Ask)))">Ask</button></div>
+            </form>
             @if (UnreadAsks().Count == 0)
             {
                 <p class="@Styles.EmptyState" id="asks-empty">No question waiting and no unread reply.</p>
@@ -107,13 +114,13 @@
             }
             @foreach (var commit in WaitingCommits())
             {
-                <CommitMessageCard @key="commit.Id" Commit="commit" OnMarked="MarkCommittedAsync" OnTakenBack="TakeBackMarkAsync" />
+                <CommitMessageCard @key="commit.Id" SessionId="@SessionId" Commit="commit" OnMarked="MarkCommittedAsync" OnTakenBack="TakeBackMarkAsync" />
             }
         </section>
         <FoldedCards Id="commits-committed" Title="Committed messages" Count="@CommittedCommits().Count" Empty="No commit message is committed yet.">
             @foreach (var commit in CommittedCommits())
             {
-                <CommitMessageCard @key="commit.Id" Commit="commit" OnMarked="MarkCommittedAsync" OnTakenBack="TakeBackMarkAsync" />
+                <CommitMessageCard @key="commit.Id" SessionId="@SessionId" Commit="commit" OnMarked="MarkCommittedAsync" OnTakenBack="TakeBackMarkAsync" />
             }
         </FoldedCards>
 
@@ -172,7 +179,7 @@
             </section>
         }
 
-        <SessionControls Session="session" @bind-Text="Next"OnResume="ResumeAsync" OnStop="StopAsync" OnCancel="CancelAsync" />
+        <SessionControls Session="session" @bind-Text="Next" OnResume="ResumeAsync" OnStop="StopAsync" OnCancel="CancelAsync" />
 
         @if (session.Claims.Any(claim => claim.ReleasedAt is null))
         {
@@ -223,6 +230,15 @@
     [Parameter]
     public string SessionId { get; set; } = nameof(SessionId);
 
+    [SupplyParameterFromQuery(Name = PageRoutes.OutcomeParameter)]
+    public string? Outcome { get; set; }
+
+    [PersistentState]
+    public Guid? CarriedAs { get; set; }
+
+    [PersistentState]
+    public Guid? AskId { get; set; }
+
     private SessionDetail? Session { get; set; }
 
     private IReadOnlyList<SessionAsk> UnreadAsks() => [.. Asks.Where(ask => ask.ReadAt is null).OrderByDescending(ask => ask.AskedAt)];
@@ -258,13 +274,35 @@
         _ => false,
     };
 
-    protected override async Task LoadAsync() => Session = await Store.FindAsync(SessionId, CancellationToken.None);
+    protected override void OnInitialized()
+    {
+        AskId ??= Guid.CreateVersion7();
+        Session = Carried.Take(CarriedAs);
+        Message = DisplayMapper.Message(Outcome);
+    }
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (firstRender && Outcome is not null)
+        {
+            Navigation.NavigateTo(PageRoutes.Session(SessionId), replace: true);
+        }
+    }
+
+    protected override async Task LoadAsync()
+    {
+        Session = await Store.FindAsync(SessionId, CancellationToken.None);
+        if (Session is { } session && !RendererInfo.IsInteractive)
+        {
+            CarriedAs = Carried.Keep(session);
+        }
+    }
 
     private Task AnswerAsync(QuestionAnswered answered) => SaveAsync(async () =>
     {
         var saved = await Store.AnswerAsync(OperatorId, answered.Question, answered.Answer, CancellationToken.None);
         Message = saved ? DisplayMapper.AnswerSentMessage : DisplayMapper.QuestionClosedMessage;
-        await Unsent.KeepAsync(UnsentText.Key(answered.Question.SessionId, answered.Question.Id), null);
+        await Unsent.ForgetAsync(UnsentText.Key(answered.Question.SessionId, answered.Question.Id));
     });
 
     private Task DecideAsync(PermissionDecided decided) => SaveAsync(async () =>
@@ -292,6 +330,10 @@
         var sent = await Store.ResumeAsync(OperatorId, SessionId, message, CancellationToken.None);
         Message = CommandMessage(sent);
         Next = sent ? null : message;
+        if (sent)
+        {
+            await Unsent.ForgetAsync(SessionControls.StorageKey(SessionId));
+        }
     });
 
     private Task StopAsync() => SaveAsync(async () =>
@@ -307,7 +349,7 @@
 
     private async Task AskAsync()
     {
-        if (Asking || Ask is not { } ask || IsNullOrWhiteSpace(ask))
+        if (Asking || AskId is not { } askId || Ask is not { } ask || IsNullOrWhiteSpace(ask))
         {
             return;
         }
@@ -315,10 +357,11 @@
         Asking = true;
         await SaveAsync(async () =>
         {
-            await Store.AskAsync(OperatorId, SessionId, ask.Trim(), CancellationToken.None);
+            await Store.AskAsync(OperatorId, SessionId, askId, ask.Trim(), CancellationToken.None);
             Message = DisplayMapper.AskSentMessage;
             Ask = null;
-            await Unsent.KeepAsync(UnsentText.Key(SessionId), null);
+            AskId = Guid.CreateVersion7();
+            await Unsent.ForgetAsync(UnsentText.Key(SessionId));
         });
         Asking = false;
     }

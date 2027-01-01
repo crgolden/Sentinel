@@ -6,8 +6,10 @@
         <pre class="@Styles.Message">@permission.Detail</pre>
         <p class="@Styles.Status">The first answer counts, here or on the machine.</p>
         <div class="@Styles.Row">
-            <button type="button" class="@Styles.Primary" id="@DisplayMapper.ElementId(ElementIds.PermissionAllow, permission.Id)" disabled="@Busy" @onclick="() => DecideAsync(PermissionDecision.Allow)">Allow once</button>
-            <button type="button" class="@Styles.Dangerous" id="@DisplayMapper.ElementId(ElementIds.PermissionDeny, permission.Id)" disabled="@Busy" @onclick="() => DecideAsync(PermissionDecision.Deny)">Deny</button>
+            <LiveOnly>
+                <button type="button" class="@Styles.Primary" id="@DisplayMapper.ElementId(ElementIds.PermissionAllow, permission.Id)" disabled="@Busy" @onclick="() => DecideAsync(PermissionDecision.Allow)">Allow once</button>
+                <button type="button" class="@Styles.Dangerous" id="@DisplayMapper.ElementId(ElementIds.PermissionDeny, permission.Id)" disabled="@Busy" @onclick="() => DecideAsync(PermissionDecision.Deny)">Deny</button>
+            </LiveOnly>
         </div>
     </article>
 }

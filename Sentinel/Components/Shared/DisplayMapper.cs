@@ -79,6 +79,8 @@ public static class DisplayMapper
 
     public const string CanceledLabel = "Canceled";
 
+    public const string SessionLabel = "Session";
+
     public const string AnswerSentMessage = "Answer sent.";
 
     public const string AskSentMessage = "Sent. The session replies here.";
@@ -204,6 +206,21 @@ public static class DisplayMapper
     public const string UncountedFiles = "these files";
 
     public static readonly TimeSpan ActiveWindow = TimeSpan.FromMinutes(90);
+
+    public static string? Message(string? outcome) => outcome switch
+    {
+        nameof(OperatorOutcome.AnswerSent) => AnswerSentMessage,
+        nameof(OperatorOutcome.QuestionClosed) => QuestionClosedMessage,
+        nameof(OperatorOutcome.AskSent) => AskSentMessage,
+        nameof(OperatorOutcome.CommitMarked) => CommitMarkedMessage,
+        nameof(OperatorOutcome.CommitMarkTakenBack) => CommitMarkTakenBackMessage,
+        nameof(OperatorOutcome.CommitChanged) => CommitChangedMessage,
+        nameof(OperatorOutcome.NotSaved) => NotSavedMessage,
+        _ => null,
+    };
+
+    public static string SessionTitle(SessionSummary? summary) =>
+        summary is null ? SessionLabel : $"{summary.Goal ?? summary.Id} | {SessionLabel}";
 
     public static string BadgeClass(ListenerState state) => state switch
     {

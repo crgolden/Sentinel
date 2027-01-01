@@ -1,11 +1,13 @@
 {
   "name": "sentinel-styles",
   "private": true,
+  "type": "module",
   "scripts": {
     "styles": "tailwindcss --input Styles/app.css --output wwwroot/app.css --minify"
   },
   "devDependencies": {
     "@tailwindcss/cli": "^4.3.5",
+    "jsdom": "^31.3.0",
     "tailwindcss": "^4.3.5"
   }
 }

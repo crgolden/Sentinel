@@ -21,7 +21,7 @@ claims, hand-offs and reports, and each machine's run queue, run results and inv
 | `Sentinel/Dispatch` | `DispatchQueue` and `DispatchWorker` (runs outside the circuit), `ListenerRunner` (one A2A turn), `ListenerUpdateClassifier` (task state and approval requests from raw A2A events), `ConversationJournal` and `ConversationEventHub` (write to Redis, then publish) |
 | `Sentinel/Approvals` | the approval contract, `ApprovalService` (the only place a decision is made), `ApprovalLedger`, `RedisApprovalStore`, `RedisAuditLog` |
 | `Sentinel/Orchestrator` | `OrchestratorAgentFactory` (a `ChatClientAgent` over Claude), `ListenerToolset` (`list_listeners`, `ask_listener`, the approval-gated `relay_to_caretaker`), `OrchestratorRunner` |
-| `Sentinel/Sessions` | agent sessions: the upload contract, `SessionEndpoints` (the machines' API), `SessionActivity` (the stream that tells machines something changed), `SessionStateEndpoints` (takes what each session is doing), `MachineStatusEndpoints` (takes a machine's check-in), `CommandEndpoints` (gives a machine the operator's next command and takes its outcome), `CommandExpiryService` (ends commands no machine took in time), `OperatorSigner`, `PostgresSessionStore` with its SQL in `SessionSql`, `PermissionSql` and `CommandSql`, `PostgresBoardReader` (claims, hand-offs and reports across sessions) with its SQL in `BoardSql`, `ReportEndpoints` (takes a report's page from a machine); an agent session is not a conversation, which is the operator talking to a listener |
+| `Sentinel/Sessions` | agent sessions: the upload contract, `SessionEndpoints` (the machines' API), `OperatorEndpoints` (the operator's forms, for a page that is not live yet), `CarriedSessions` (hands a rendered session to the live page that replaces it), `SessionActivity` (the stream that tells machines something changed), `SessionStateEndpoints` (takes what each session is doing), `MachineStatusEndpoints` (takes a machine's check-in), `CommandEndpoints` (gives a machine the operator's next command and takes its outcome), `CommandExpiryService` (ends commands no machine took in time), `OperatorSigner`, `PostgresSessionStore` with its SQL in `SessionSql`, `PermissionSql` and `CommandSql`, `PostgresBoardReader` (claims, hand-offs and reports across sessions) with its SQL in `BoardSql`, `ReportEndpoints` (takes a report's page from a machine); an agent session is not a conversation, which is the operator talking to a listener |
 | `Sentinel/RunQueues` | the runs each machine has active and waiting: `RunQueueEndpoints` (the machines' API), `QueueOrder` (what a move does), `PostgresRunQueueStore` with its SQL in `RunQueueSql` |
 | `Sentinel/RunResults` | the latest run of each checkout on each machine, and each repository's history: `RunResultEndpoints` (the machines' API), `PostgresRunResultStore` with its SQL in `RunResultSql` |
 | `Sentinel/Investigations` | the problems each machine's agents look into, with their runs and drafted fixes: `InvestigationEndpoints` (the machines' API), `PostgresInvestigationStore` with its SQL in `InvestigationSql` |
@@ -29,7 +29,8 @@ claims, hand-offs and reports, and each machine's run queue, run results and inv
 | `Sentinel.Listeners.Caretaker` | the caretaker listener: `EventEndpoints` (events and alerts from configured sources), `OperatorMessages` (its A2A turns), `EventWorker` (claims events and runs them), `PostgresEventStore` with its SQL in `EventSql`, `ProgramRuns` (starts the configured program for a run, then its schedule's check), `CompanionService` (keeps the program that carries the runs' records running), `CredentialProxy` (the listed calls a run makes to other services), `StatusFeed` and `ReplyFeed` |
 | `Sentinel.Migrations` | the numbered SQL migrations and `MigrationRunner`, which applies each once, in name order, under an advisory lock |
 | `Sentinel/Health` | `RedisHealthCheck` (registered, not part of `/health`), `KeepaliveService` |
-| `Sentinel/Components` | `App`, `Routes`, `MainLayout`, the pages and the shared components; `DisplayMapper` holds every display decision; `LiveComponentBase` loads a page again when `StoreChanges` says that what it shows changed |
+| `Sentinel/Components` | `App`, `Routes`, `MainLayout`, the pages and the shared components; `DisplayMapper` holds every display decision; `LiveComponentBase` loads a page again when `StoreChanges` says that what it shows changed; `LiveOnly` disables the controls that need a connection; `UnsentText` keeps what the operator typed and has not sent |
+| `Sentinel/wwwroot/connection.js` | starts Blazor in the browser, reloads a page that cannot connect, holds buttons back while a connection is lost, and keeps text typed while the page is not live; its tests are in `Sentinel/ScriptTests` |
 | `Sentinel.Tests.Unit`, `Sentinel.Tests.Integration` | the two test tiers ([TESTING.md](TESTING.md)) |
 | `.github/workflows/main_crgolden-sentinel.yml` | build, inspect, test, analyze and deploy |
 | `NuGet.Config`, `.config/dotnet-tools.json`, `global.json`, `coverage.settings.xml` | package sources (`Shared` from GitHub Packages), pinned tools, the SDK, integration coverage settings |
@@ -52,8 +53,12 @@ claims, hand-offs and reports, and each machine's run queue, run results and inv
 
 - **Only the UI decides an approval.** `ApprovalService.DecideAsync` is called from the approvals page and nowhere
   else; no tool the orchestrator sees can approve anything, and a unit test asserts the toolset's names.
-- **Only the operator answers a question.** The upload contract has no answer field and refuses unknown members; the pages
-  write answers through `IOperatorSessionStore`, which the API never uses.
+- **Only the operator answers a question.** The upload contract has no answer field and refuses unknown members; the pages and
+  their forms write answers through `IOperatorSessionStore`, which the machines' API never uses.
+- **A form is posted only from a page.** `OperatorEndpoints` takes the operator's cookie, never a machine token, and every
+  endpoint binds a form, because that binding is what checks the antiforgery token. Approvals, permission decisions and
+  commands have no form.
+- **Sending twice saves once.** A page names an ask's id before it is sent, and the store ignores an id it already holds.
 - **Only the operator decides a permission request.** The upload contract has no decision field, and the pages decide through
   `IOperatorSessionStore`. What a request asks for cannot be changed once uploaded, and the decision is signed with it, so an
   allowed call is the one the operator saw.

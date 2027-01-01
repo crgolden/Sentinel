@@ -40,6 +40,49 @@ public sealed class UnsentTextTests : IDisposable
     }
 
     [Fact]
+    public void Answer_TypedBeforeThePageWasLive_IsTakenOver()
+    {
+        // Arrange
+        var answer = Generated.NewMessageText();
+        _harness.TabHolds(answer);
+
+        // Act
+        var cut = Render();
+
+        // Assert
+        Assert.Equal(answer, cut.Find(_answerBox).GetAttribute(AttributeNames.Value));
+    }
+
+    [Fact]
+    public void Answer_Cleared_IsForgottenInBothPlaces()
+    {
+        // Arrange
+        var cut = Render();
+        cut.Find(_answerBox).Input(Generated.NewMessageText());
+
+        // Act
+        cut.Find(_answerBox).Input(Generated.NewBlankRun());
+
+        // Assert
+        Assert.Single(_harness.Context.JSInterop.Invocations[BrowserStorageConstants.RemoveItem]);
+        Assert.Single(_harness.Context.JSInterop.Invocations[BrowserFunctions.ForgetTyped]);
+    }
+
+    [Fact]
+    public void Reason_TypedOnAnApproval_IsKept()
+    {
+        // Arrange
+        var approval = ApprovalFixtures.Pending();
+        var cut = _harness.Context.Render<ApprovalCard>(parameters => parameters.Add(p => p.Approval, approval).Add(p => p.OnDecided, _ => { }));
+
+        // Act
+        cut.Find($"#{DisplayMapper.ElementId(ElementIds.ApprovalReason, approval.Id)}").Input(Generated.NewMessageText());
+
+        // Assert
+        Assert.NotNull(_harness.LastStored());
+    }
+
+    [Fact]
     public void Answer_Typed_IsNotStoredAsPlainText()
     {
         // Arrange

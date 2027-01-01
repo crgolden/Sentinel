@@ -53,6 +53,17 @@ public sealed class HostingTests(SentinelWebApplicationFactory factory)
     }
 
     [Fact]
+    public async Task ConnectionScript_ServedWithoutSignIn_KnowsThePagesNotices()
+    {
+        using var client = factory.CreateClient();
+
+        var script = await client.GetStringAsync(IntegrationConstants.ConnectionScript, TestContext.Current.CancellationToken);
+
+        Assert.Contains(ElementIds.ConnectionNotice, script, StringComparison.Ordinal);
+        Assert.Contains(ElementIds.ReconnectNotice, script, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Dashboard_WithoutSignIn_IsChallenged()
     {
         using var client = factory.CreateClient();
@@ -89,5 +100,6 @@ public sealed class HostingTests(SentinelWebApplicationFactory factory)
         Assert.Contains(ElementIds.ConnectedContent, body, StringComparison.Ordinal);
         Assert.Contains(ElementIds.ConnectionNotice, body, StringComparison.Ordinal);
         Assert.Contains(ElementIds.FrameworkErrorNotice, body, StringComparison.Ordinal);
+        Assert.Contains(ElementIds.ReconnectNotice, body, StringComparison.Ordinal);
     }
 }

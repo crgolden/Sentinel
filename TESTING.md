@@ -2,7 +2,8 @@
 
 The Sentinel suite uses xUnit v3 on Microsoft Testing Platform and has two tiers: **unit tests**, which need nothing
 outside the process, and **integration tests**, which run the whole app against a real Redis, a real PostgreSQL and
-in-process Agent Framework A2A listeners.
+in-process Agent Framework A2A listeners. The browser script has **script tests** of its own, on Node's test runner with
+jsdom.
 
 Run every command from the repo root.
 
@@ -10,10 +11,11 @@ Run every command from the repo root.
 
 | Tier | Trait | Requires | Runs in CI | Floor |
 |------|-------|----------|------------|-------|
-| Unit | `Category=Unit` | Nothing | Every push and pull request | 490 |
-| Integration | `Category=Integration` | Redis with a password, on database 1; PostgreSQL | Push to `main` and manual dispatch | 142 |
+| Script | none | Node.js and the web project's npm packages, which a build installs | Every push and pull request | none |
+| Unit | `Category=Unit` | Nothing | Every push and pull request | `gate.steps.psd1` |
+| Integration | `Category=Integration` | Redis with a password, on database 1; PostgreSQL | Push to `main` and manual dispatch | `gate.steps.psd1` |
 
-The floor is the number of tests the tier must execute; fewer executed is a failure.
+The floor is the number of tests the tier must execute; fewer executed is a failure. `gate.steps.psd1` holds each one.
 
 ## Standards
 
@@ -26,6 +28,13 @@ The floor is the number of tests the tier must execute; fewer executed is a fail
 - Components are tested with bUnit, selecting elements only by `id`.
 
 ## Running Tests Locally
+
+### Script Tests
+
+```powershell
+dotnet build Sentinel --configuration Debug
+node --test "Sentinel/ScriptTests/*.test.js"
+```
 
 ### Unit Tests
 
@@ -75,10 +84,11 @@ assertions), `TimerSignalingTimeProvider`, `StubHttpMessageHandler`, and the fix
 
 ## CI pipeline
 
-1. Unit tests run under `coverlet` (OpenCover, branch coverage) on every trigger.
+1. Script tests run under Node's own coverage (LCOV), and unit tests under `coverlet` (OpenCover, branch coverage), on
+   every trigger.
 2. Integration tests run under `dotnet-coverage` (VS XML) against the self-hosted Redis named by `REDIS_HOST`, on
    database `REDIS_DATABASE_TEST`, with TLS, and against a `postgres` service container.
-3. SonarCloud reads both reports; `Program.cs` and `gate.ps1` are excluded from coverage.
+3. SonarCloud reads all three reports; `Program.cs`, `gate.ps1` and the script tests are excluded from coverage.
 
 ## Local SonarCloud analysis
 

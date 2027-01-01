@@ -37,8 +37,11 @@ The framework is Tailwind CSS 4. `Sentinel/Styles/app.css` holds the theme token
 elements, and nothing else is authored: every other style is a utility class. The build compiles it to
 `wwwroot/app.css`, which git ignores. A class list used more than once is a constant in `Styles`, or a shared component.
 
-Blazor's own reconnect banner is used as shipped. Controls are disabled until a page is connected, and a notice with a
-reload link says so. A page that has crashed shows Blazor's error notice, also with a reload link, hidden until then.
+A page is usable before it is connected: answering, asking, marking a reply read and marking a commit are ordinary forms,
+and only the other controls wait, disabled one by one. A small badge in the corner says the page is connecting or
+reconnecting, and appears only when that takes longer than a second. The reader never has to reload: the page connects,
+reconnects and reloads by itself, and keeps what was typed. A page that has crashed shows Blazor's error notice with a
+reload link, hidden until then.
 
 ## Colors
 

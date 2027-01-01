@@ -17,7 +17,9 @@
     <div class="hidden sticky top-0 z-20 @Styles.CrashNotice" role="alert" id="@ElementIds.FrameworkErrorNotice">
         This page has stopped working, so its buttons do nothing. What you had not sent may be lost. <a class="reload" href="@Navigation.Uri">Reload the page</a>.
     </div>
+    <div class="@Styles.DroppedBadge" role="status" id="@ElementIds.ReconnectNotice">Connection lost. Reconnecting by itself; what you type is kept.</div>
     <Routes @rendermode="InteractiveServer" />
-    <script src="@Assets["_framework/blazor.web.js"]"></script>
+    <script src="@Assets["_framework/blazor.web.js"]" autostart="false"></script>
+    <script type="module" src="@Assets["connection.js"]"></script>
 </body>
 </html>

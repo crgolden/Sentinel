@@ -32,6 +32,9 @@ public sealed partial class ChatPanel : IDisposable
     [Inject]
     public required IDispatchQueue Dispatch { get; set; }
 
+    [Inject]
+    public required UnsentText Unsent { get; set; }
+
     public IReadOnlyList<TranscriptEntry> Entries => _entries;
 
     public string Streaming => _streaming.ToString();
@@ -60,11 +63,14 @@ public sealed partial class ChatPanel : IDisposable
         IsLoaded = false;
         _entries.Clear();
         _streaming.Clear();
+        Draft = null;
         _entries.AddRange(await Reader.GetTranscriptAsync(conversation));
         Run = await Reader.GetRunAsync(conversation);
         _subscription = Events.Subscribe(conversation, OnEvent);
         IsLoaded = true;
     }
+
+    private static string StorageKey(ConversationKey conversation) => UnsentText.Key(UnsentText.ChatBox, conversation.ToString());
 
     private async Task SendAsync()
     {
@@ -76,6 +82,7 @@ public sealed partial class ChatPanel : IDisposable
         var text = Draft.Trim();
         Draft = null;
         await Dispatch.EnqueueAsync(DispatchCommand.Message(conversation, text), CancellationToken.None);
+        await Unsent.ForgetAsync(StorageKey(conversation));
     }
 
     private void Cancel()

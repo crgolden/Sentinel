@@ -10,7 +10,7 @@ public interface IOperatorSessionStore
 
     Task<bool> DecideAsync(Guid operatorId, SessionPermission permission, PermissionDecision decision, CancellationToken cancellationToken);
 
-    Task AskAsync(Guid operatorId, string sessionId, string question, CancellationToken cancellationToken);
+    Task AskAsync(Guid operatorId, string sessionId, Guid askId, string question, CancellationToken cancellationToken);
 
     Task<bool> MarkCommittedAsync(Guid operatorId, string sessionId, string commitMessageId, string message, CancellationToken cancellationToken);
 
