@@ -55,7 +55,7 @@ public sealed class ConversationKeyTests
         var listenerId = Generated.NewLettersOnlyToken();
 
         // Act
-        string[] keys = [RedisKeys.Transcript(key), RedisKeys.Session(key), RedisKeys.Run(key), RedisKeys.Approvals(key.OperatorId), RedisKeys.Feed(listenerId, FeedKind.Board), RedisKeys.ActiveRuns, RedisKeys.Audit];
+        string[] keys = [RedisKeys.Transcript(key), RedisKeys.Session(key), RedisKeys.Run(key), RedisKeys.Approvals(key.OperatorId), RedisKeys.Feed(listenerId, FeedKind.Artifacts), RedisKeys.ActiveRuns, RedisKeys.Audit];
 
         // Assert
         Assert.All(keys, redisKey => Assert.StartsWith(RedisKeys.Prefix, redisKey, StringComparison.Ordinal));
@@ -68,10 +68,10 @@ public sealed class ConversationKeyTests
         var listenerId = Generated.NewLettersOnlyToken();
 
         // Act
-        var feedKey = RedisKeys.Feed(listenerId, FeedKind.Board);
+        var feedKey = RedisKeys.Feed(listenerId, FeedKind.Artifacts);
 
         // Assert
-        Assert.Equal($"{RedisKeys.Prefix}{RedisKeys.FeedsSegment}:{listenerId}:{RedisKeys.FeedSegment(FeedKind.Board)}", feedKey);
+        Assert.Equal($"{RedisKeys.Prefix}{RedisKeys.FeedsSegment}:{listenerId}:{RedisKeys.FeedSegment(FeedKind.Artifacts)}", feedKey);
     }
 
     [Fact]

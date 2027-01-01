@@ -1,3 +1,5 @@
 namespace Sentinel.Components.Shared;
 
-public sealed record QuestionAnswered(string QuestionId, string Answer);
+using Sentinel.Sessions;
+
+public sealed record QuestionAnswered(SessionQuestion Question, string Answer);

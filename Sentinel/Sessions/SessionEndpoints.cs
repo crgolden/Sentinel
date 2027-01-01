@@ -18,6 +18,8 @@ internal static class SessionEndpoints
 
     internal const string LandedSegment = "/landed";
 
+    internal const string MachineSegment = "/machine";
+
     private const string ByIdSegment = "/{sessionId}";
 
     private const string LandSegment = $"{ByIdSegment}{CommitMessagesSegment}/{{commitMessageId}}{LandedSegment}";
@@ -35,6 +37,7 @@ internal static class SessionEndpoints
         group.MapGet(ByIdSegment, FindAsync);
         group.MapPut(ByIdSegment, UploadAsync);
         group.MapPut(LandSegment, LandAsync);
+        group.MapPut($"{ByIdSegment}{MachineSegment}", MoveAsync);
         return app;
     }
 
@@ -72,15 +75,31 @@ internal static class SessionEndpoints
             ? Results.Ok(await store.SessionIdsAsync(machineId, cancellationToken))
             : Results.Forbid();
 
-    internal static async Task<IResult> FindAsync(string sessionId, IMachineSessionStore store, OperatorSigner signer, CancellationToken cancellationToken)
+    internal static async Task<IResult> MoveAsync(string sessionId, ClaimsPrincipal user, IMachineSessionStore store, CancellationToken cancellationToken)
     {
-        var session = await store.FindAsync(sessionId, cancellationToken);
-        return session is null ? Results.NotFound() : Results.Ok(signer.Sign(StoredSession.Of(session)));
+        if (AuthorizationPolicies.MachineId(user) is not { } machineId)
+        {
+            return Results.Forbid();
+        }
+
+        await store.MoveAsync(machineId, sessionId, cancellationToken);
+        return Results.NoContent();
     }
 
-    internal static async Task<IResult> ChangesAsync(long after, ClaimsPrincipal user, IMachineSessionStore store, OperatorSigner signer, CancellationToken cancellationToken) =>
+    internal static async Task<IResult> FindAsync(string sessionId, ClaimsPrincipal user, IMachineSessionStore store, CancellationToken cancellationToken)
+    {
+        if (AuthorizationPolicies.MachineId(user) is not { } machineId)
+        {
+            return Results.Forbid();
+        }
+
+        var session = await store.FindAsync(machineId, sessionId, cancellationToken);
+        return session is null ? Results.NotFound() : Results.Ok(StoredSession.Of(session));
+    }
+
+    internal static async Task<IResult> ChangesAsync(long after, ClaimsPrincipal user, IMachineSessionStore store, CancellationToken cancellationToken) =>
         AuthorizationPolicies.MachineId(user) is { } machineId
-            ? Results.Ok(signer.Sign(await store.ChangesAsync(machineId, after, cancellationToken)))
+            ? Results.Ok(await store.ChangesAsync(machineId, after, cancellationToken))
             : Results.Forbid();
 
     internal static bool IsRefusedContent(string sqlState) =>

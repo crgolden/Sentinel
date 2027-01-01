@@ -12,8 +12,13 @@ internal static class SessionFixtures
         Generated.NewUtcTimestamp(),
         Generated.NewUtcTimestamp(),
         null,
+        null,
         Generated.NewCount(),
-        Generated.NewCount());
+        Generated.NewCount(),
+        Generated.NewCount(),
+        Machine());
+
+    internal static MachineStatus Machine() => new(Generated.NewLettersOnlyToken(), Generated.NewUtcTimestamp(), null);
 
     internal static SessionDetail Detail(params SessionQuestion[] questions) => new(Summary(), questions, [Item()], [Ask()], [LogEntry()], [Commit()]);
 
@@ -43,6 +48,28 @@ internal static class SessionFixtures
     internal static SessionUpload Upload() => new(Generated.NewMessageText(), Generated.NewUtcTimestamp(), Generated.NewUtcTimestamp(), null);
 
     internal static SessionAsk Ask() => new(Generated.NewLettersOnlyToken(), Generated.NewUserId(), Generated.NewMessageText(), Generated.NewUtcTimestamp(), null, null);
+
+    internal static SessionPermission Permission() => new(
+        Generated.NewLettersOnlyToken(),
+        Generated.NewLettersOnlyToken(),
+        Generated.NewDisplayName(),
+        Generated.NewMessageText(),
+        Generated.NewUtcTimestamp(),
+        null,
+        null,
+        null);
+
+    internal static SessionCommand Command() => new(
+        Generated.NewUserId(),
+        Generated.NewLettersOnlyToken(),
+        Generated.NewLettersOnlyToken(),
+        CommandAction.Start,
+        Generated.NewMessageText(),
+        Generated.NewUtcTimestamp(),
+        null,
+        null,
+        null,
+        null);
 
     private static SessionItem Item() => new(
         Generated.NewLettersOnlyToken(),

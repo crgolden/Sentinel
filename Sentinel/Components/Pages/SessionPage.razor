@@ -1,95 +1,222 @@
 @page "/sessions/{SessionId}"
-@inherits OperatorComponentBase
+@inherits LiveComponentBase
 @inject IOperatorSessionStore Store
+@inject UnsentText Unsent
 
 <PageTitle>Session</PageTitle>
 
-@if (!IsLoaded)
-{
-    <h1 class="h4" id="session-loading">Loading session</h1>
-}
-else if (Session is not { } session)
-{
-    <h1 class="h4" id="session-missing">Unknown session</h1>
-    <p class="text-muted">No agent session with this id has reported.</p>
-}
-else
-{
-    <h1 class="h3 mb-1" id="session-goal">@(session.Summary.Goal ?? "No goal yet")</h1>
-    <p class="small text-muted" id="session-summary">@session.Summary.Id on @session.Summary.MachineId, last seen @DisplayMapper.Timestamp(session.Summary.LastSeenAt)</p>
-    @if (Message is { } message)
+<div class="@Styles.Column">
+    @if (!IsLoaded)
     {
-        <div class="alert alert-info" id="session-message">@message</div>
+        <h1 id="session-loading">Loading session</h1>
     }
+    else if (Session is not { } session)
+    {
+        <h1 id="session-missing">Unknown session</h1>
+        <p class="@Styles.Lede">No agent session with this id has reported.</p>
+    }
+    else
+    {
+        <header class="@Styles.Header">
+            <span class="@Styles.Label">Agent session on @session.Summary.MachineId</span>
+            <h1>Session</h1>
+            <div class="@Styles.Meta" id="session-summary">
+                <span class="@Styles.Mono">@session.Summary.Id</span>
+                <ActivityBadge LastSeenAt="session.Summary.LastSeenAt" OverAt="session.Summary.OverAt" Id="@DisplayMapper.ElementId(ElementIds.SessionActivity, session.Summary.Id)" />
+                <span>Last seen <Moment At="session.Summary.LastSeenAt" /></span>
+                @if (session.Summary.OverAt is { } overAt)
+                {
+                    <span>Ended <Moment At="overAt" /></span>
+                }
+            </div>
+            <p class="@Styles.Lede">Your goal for this session, the questions waiting on you, and a ledger of what has been done, each entry with its evidence. Every question carries its context, the session's recommendation and the choices, and the session keeps working on everything else while it waits.</p>
+        </header>
+        @if (Message is { } message)
+        {
+            <p class="@Styles.FloatingNotice" role="status" id="session-message">@message</p>
+        }
 
-    <div class="row g-4">
-        <div class="col-lg-7">
-            <h2 class="h5">Waiting for you</h2>
-            @if (!session.Questions.Any(question => question.IsOpen))
+        <section>
+            <h2>Goal</h2>
+            @if (session.Summary.Goal is { } goal)
             {
-                <p class="text-muted" id="questions-empty">No question is open.</p>
+                <div class="@Styles.Panel" id="session-goal">
+                    <span class="@Styles.Label">Your original ask, verbatim</span>
+                    <blockquote class="@Styles.Quote">@goal</blockquote>
+                    <div class="@Styles.Meta">
+                        <span class="@Styles.Mono">@session.Summary.Id</span>
+                        <span>Asked <Moment At="session.Summary.GoalAskedAt ?? session.Summary.StartedAt" /></span>
+                    </div>
+                </div>
             }
-            @foreach (var question in session.Questions.Where(question => question.IsOpen))
+            else
+            {
+                <p class="@Styles.EmptyState" id="session-goal-empty">No goal recorded yet. The session records your original ask here, word for word, when it starts.</p>
+            }
+        </section>
+
+        <section>
+            <h2>Ask the session</h2>
+            <p class="@Styles.Lede">Ask anything here instead of in chat, and the answer stays on this page. The session is told as soon as you ask, and questions you ask in chat are recorded here with their answers too.</p>
+            <div class="@Styles.Body">
+                <UnsentTextArea Id="ask-text" StorageKey="@UnsentText.Key(SessionId)" Placeholder="Your question for the session" Rows="2" @bind-Value="Ask" />
+                <div class="@Styles.Row"><button type="button" class="@Styles.Primary" id="ask-submit" disabled="@IsNullOrWhiteSpace(Ask)" @onclick="AskAsync">Ask</button></div>
+            </div>
+            @if (UnreadAsks().Count == 0)
+            {
+                <p class="@Styles.EmptyState" id="asks-empty">No question waiting and no unread reply.</p>
+            }
+            @foreach (var ask in UnreadAsks())
+            {
+                <AskCard @key="ask.Id" Ask="ask" OnRead="ReadAsync" />
+            }
+        </section>
+        <FoldedCards Id="asks-read" Title="Replies you have read" Count="@ReadAsks().Count" Empty="No reply read yet.">
+            @foreach (var ask in ReadAsks())
+            {
+                <AskCard @key="ask.Id" Ask="ask" OnRead="ReadAsync" />
+            }
+        </FoldedCards>
+
+        <section>
+            <h2>Waiting on you</h2>
+            @if (OpenQuestions().Count == 0)
+            {
+                <p class="@Styles.EmptyState" id="questions-empty">No question is waiting on you. When the session needs a decision only you can make, it parks the question here with its context.</p>
+            }
+            @if (session.Summary.OverAt is null)
+            {
+                @foreach (var permission in session.Permissions.Where(permission => permission.IsOpen))
+                {
+                    <PermissionCard @key="permission.Id" Permission="permission" OnDecided="DecideAsync" />
+                }
+            }
+            @foreach (var question in OpenQuestions())
             {
                 <QuestionCard @key="question.Id" Question="question" OnAnswered="AnswerAsync" />
             }
+        </section>
 
-            <h2 class="h5 mt-4">Ask this session</h2>
-            <textarea class="form-control mb-2" rows="2" placeholder="Your question or message" id="ask-text" @bind="Ask" @bind:event="oninput"></textarea>
-            <button type="button" class="btn btn-primary btn-sm mb-3" id="ask-submit" disabled="@IsNullOrWhiteSpace(Ask)" @onclick="AskAsync">Send</button>
-            @foreach (var ask in session.Asks)
+        <section>
+            <h2>Commit messages waiting on you</h2>
+            <p class="@Styles.Lede">One per repository with changes to commit, and whether it is ready. Mark one committed once you have used it. It folds away below, and folds there by itself once the commit is found on origin.</p>
+            @if (WaitingCommits().Count == 0)
             {
-                <div class="card mb-2" id="@DisplayMapper.ElementId(ElementIds.SessionAskRow, ask.Id)">
-                    <div class="card-body">
-                        <p class="mb-1">@ask.Question</p>
-                        <p class="small text-muted mb-0">@(ask.Reply is { } reply ? $"Replied {DisplayMapper.Timestamp(ask.RepliedAt)}: {reply}" : $"Sent {DisplayMapper.Timestamp(ask.AskedAt)}, no reply yet")</p>
-                    </div>
-                </div>
+                <p class="@Styles.EmptyState" id="commits-empty">No commit message is waiting.</p>
             }
+            @foreach (var commit in WaitingCommits())
+            {
+                <CommitMessageCard @key="commit.Id" Commit="commit" OnMarked="MarkCommittedAsync" OnTakenBack="TakeBackMarkAsync" />
+            }
+        </section>
+        <FoldedCards Id="commits-committed" Title="Committed messages" Count="@CommittedCommits().Count" Empty="No commit message is committed yet.">
+            @foreach (var commit in CommittedCommits())
+            {
+                <CommitMessageCard @key="commit.Id" Commit="commit" OnMarked="MarkCommittedAsync" OnTakenBack="TakeBackMarkAsync" />
+            }
+        </FoldedCards>
 
-            <h2 class="h5 mt-4">Commit messages</h2>
-            @foreach (var commit in session.CommitMessages)
+        <FoldedCards Id="questions-closed" Title="Answered and withdrawn questions" Count="@ClosedQuestions().Count" Empty="No answered questions yet.">
+            @foreach (var question in ClosedQuestions())
             {
-                <div class="card mb-2" id="@DisplayMapper.ElementId(ElementIds.CommitMessageCard, commit.Id)">
-                    <div class="card-header d-flex justify-content-between">
-                        <span class="fw-semibold">@commit.Repository</span>
-                        <span class="badge @DisplayMapper.BadgeClass(commit)">@DisplayMapper.Label(commit)</span>
-                    </div>
-                    <div class="card-body"><pre class="mb-0 small text-wrap">@commit.Message</pre></div>
-                </div>
+                <QuestionCard @key="question.Id" Question="question" OnAnswered="AnswerAsync" />
             }
-        </div>
-        <div class="col-lg-5">
-            <h2 class="h5">Work</h2>
-            <ul class="list-group mb-4" id="session-items">
+        </FoldedCards>
+
+        <FoldedCards Id="session-done" Title="Done so far" Count="session.Log.Count" Empty="Nothing done yet. Each finished piece of work is added here with its evidence." Explanation="Every entry names its evidence: a file and line, a command and what it printed, or a message id. Check any entry against that evidence; none of it asks to be taken on trust.">
+            <ol class="@Styles.Rows" id="session-log">
+                @foreach (var (index, entry) in session.Log.Index())
+                {
+                    <li class="@Styles.NumberedEntry" id="@DisplayMapper.ElementId(ElementIds.LogEntryRow, entry.Id)">
+                        <span class="@Styles.EntryNumber">@(index + 1)</span>
+                        <p class="@Styles.Plain">@entry.Summary</p>
+                        <p class="@Styles.EntryEvidence">@DisplayMapper.EvidenceLabel @entry.Evidence</p>
+                        <span class="@Styles.EntryTime"><Moment At="entry.LoggedAt" /></span>
+                    </li>
+                }
+            </ol>
+        </FoldedCards>
+
+        <FoldedCards Id="session-work" Title="Work items" Count="session.Items.Count" Empty="The session has declared no work yet." Explanation="@DisplayMapper.OpenItems(session.Summary.OpenItems)">
+            <ul class="@Styles.Rows" id="session-items">
                 @foreach (var item in session.Items.OrderBy(item => item.State))
                 {
-                    <li class="list-group-item d-flex justify-content-between gap-3" id="@DisplayMapper.ElementId(ElementIds.SessionItemRow, item.Id)">
-                        <span>@item.Summary <span class="small text-muted">@item.Repository</span></span>
-                        <span class="badge align-self-start @DisplayMapper.BadgeClass(item.State)">@item.State</span>
+                    <li class="@Styles.RowEntry" id="@DisplayMapper.ElementId(ElementIds.SessionItemRow, item.Id)">
+                        <div class="@Styles.CardHead">
+                            <span class="@Styles.Muted">@item.Repository</span>
+                            <span class="@Styles.Badge @DisplayMapper.BadgeClass(item.State)">@item.State</span>
+                        </div>
+                        <p class="@Styles.Plain">@item.Summary</p>
                     </li>
                 }
             </ul>
+        </FoldedCards>
 
-            <h2 class="h5">Done so far</h2>
-            <ul class="list-group mb-4" id="session-log">
-                @foreach (var entry in session.Log)
+        @if (session.Timeline.Count > 0)
+        {
+            <section>
+                <h2>Latest steps</h2>
+                <ul class="@Styles.Rows" id="session-timeline">
+                    @foreach (var (index, entry) in session.Timeline.Index())
+                    {
+                        <li class="@Styles.RowEntry" id="@DisplayMapper.ElementId(ElementIds.TimelineRow, index)">
+                            <div class="@Styles.Row">
+                                <span class="@Styles.Badge @DisplayMapper.BadgeClass(entry.Kind)">@DisplayMapper.Label(entry.Kind)</span>
+                                <span class="@Styles.Muted"><Moment At="entry.At" /></span>
+                            </div>
+                            <p class="@Styles.Plain">@entry.Text</p>
+                        </li>
+                    }
+                </ul>
+            </section>
+        }
+
+        <SessionControls Session="session" OnResume="ResumeAsync" OnStop="StopAsync" OnCancel="CancelAsync" />
+
+        @if (session.Claims.Any(claim => claim.ReleasedAt is null))
+        {
+            <section>
+                <h2>Files being changed</h2>
+                <ul class="@Styles.Rows" id="session-claims">
+                    @foreach (var claim in session.Claims.Where(claim => claim.ReleasedAt is null))
+                    {
+                        <li class="@Styles.RowEntry" id="@DisplayMapper.ElementId(ElementIds.SessionClaimRow, claim.Id)">
+                            <span class="@Styles.Strong">@claim.Repository</span>
+                            <span class="@Styles.Mono">@Join(", ", claim.Paths)</span>
+                        </li>
+                    }
+                </ul>
+            </section>
+        }
+
+        @if (session.Handoffs.Count > 0)
+        {
+            <section>
+                <h2>Hand-offs (@session.Handoffs.Count)</h2>
+                @foreach (var (handoff, index) in session.Handoffs.Select((handoff, index) => (handoff, index)))
                 {
-                    <li class="list-group-item" id="@DisplayMapper.ElementId(ElementIds.LogEntryRow, entry.Id)">
-                        <p class="mb-1">@entry.Summary</p>
-                        <p class="small text-muted mb-0">@DisplayMapper.Timestamp(entry.LoggedAt). @entry.Evidence</p>
-                    </li>
+                    <HandoffCard Handoff="handoff" Index="index" />
                 }
-            </ul>
+            </section>
+        }
 
-            <h2 class="h5">Closed questions</h2>
-            @foreach (var question in session.Questions.Where(question => !question.IsOpen))
-            {
-                <QuestionCard @key="question.Id" Question="question" OnAnswered="AnswerAsync" />
-            }
-        </div>
-    </div>
-}
+        @if (session.Reports.Count > 0)
+        {
+            <section>
+                <h2>Reports (@session.Reports.Count)</h2>
+                <ul class="@Styles.Rows" id="session-reports">
+                    @foreach (var report in session.Reports)
+                    {
+                        <li class="@Styles.RowEntry">
+                            <a href="@PageRoutes.Report(session.Summary.Id, report.Id)" id="@DisplayMapper.ElementId(ElementIds.SessionReportLink, report.Id)">@report.Title</a>
+                            <span class="@Styles.Muted"><Moment At="report.ProducedAt" /></span>
+                        </li>
+                    }
+                </ul>
+            </section>
+        }
+    }
+</div>
 
 @code {
     [Parameter]
@@ -97,18 +224,87 @@ else
 
     private SessionDetail? Session { get; set; }
 
+    private IReadOnlyList<SessionAsk> UnreadAsks() => [.. Asks.Where(ask => ask.ReadAt is null).OrderByDescending(ask => ask.AskedAt)];
+
+    private IReadOnlyList<SessionAsk> ReadAsks() => [.. Asks.Where(ask => ask.ReadAt is not null).OrderByDescending(ask => ask.ReadAt)];
+
+    private IReadOnlyList<SessionQuestion> OpenQuestions() => [.. Questions.Where(question => question.IsOpen)];
+
+    private IReadOnlyList<SessionQuestion> ClosedQuestions() => [.. Questions.Where(question => !question.IsOpen).OrderByDescending(question => question.AnsweredAt ?? question.WithdrawnAt)];
+
+    private IReadOnlyList<CommitMessage> WaitingCommits() => [.. Commits.Where(commit => !commit.IsCommitted).OrderBy(commit => commit.Repository, StringComparer.Ordinal)];
+
+    private IReadOnlyList<CommitMessage> CommittedCommits() => [.. Commits.Where(commit => commit.IsCommitted).OrderByDescending(commit => commit.LandedAt ?? commit.MarkedAt)];
+
+    private IReadOnlyList<SessionAsk> Asks => Session?.Asks ?? [];
+
+    private IReadOnlyList<SessionQuestion> Questions => Session?.Questions ?? [];
+
+    private IReadOnlyList<CommitMessage> Commits => Session?.CommitMessages ?? [];
+
     private string? Ask { get; set; }
 
     private string? Message { get; set; }
 
-    protected override Task OnOperatorReadyAsync() => LoadAsync();
+    protected override bool Shows(StoreChange change) => change.Area switch
+    {
+        StoreArea.Sessions => string.Equals(change.Id, SessionId, StringComparison.Ordinal),
+        StoreArea.Machines => string.Equals(change.Id, Session?.Summary.MachineId, StringComparison.Ordinal),
+        _ => false,
+    };
 
-    private async Task LoadAsync() => Session = await Store.FindAsync(SessionId, CancellationToken.None);
+    protected override async Task LoadAsync() => Session = await Store.FindAsync(SessionId, CancellationToken.None);
 
     private async Task AnswerAsync(QuestionAnswered answered)
     {
-        var saved = await Store.AnswerAsync(OperatorId, SessionId, answered.QuestionId, answered.Answer, CancellationToken.None);
+        var saved = await Store.AnswerAsync(OperatorId, answered.Question, answered.Answer, CancellationToken.None);
         Message = saved ? DisplayMapper.AnswerSentMessage : DisplayMapper.QuestionClosedMessage;
+        await LoadAsync();
+    }
+
+    private async Task DecideAsync(PermissionDecided decided)
+    {
+        var saved = await Store.DecideAsync(OperatorId, decided.Permission, decided.Decision, CancellationToken.None);
+        Message = saved ? DisplayMapper.PermissionDecidedMessage : DisplayMapper.PermissionClosedMessage;
+        await LoadAsync();
+    }
+
+    private async Task MarkCommittedAsync(CommitMessage commit)
+    {
+        var saved = await Store.MarkCommittedAsync(OperatorId, SessionId, commit.Id, commit.Message, CancellationToken.None);
+        Message = saved ? DisplayMapper.CommitMarkedMessage : DisplayMapper.CommitChangedMessage;
+        await LoadAsync();
+    }
+
+    private async Task TakeBackMarkAsync(CommitMessage commit)
+    {
+        var saved = await Store.TakeBackMarkAsync(SessionId, commit.Id, commit.Message, CancellationToken.None);
+        Message = saved ? DisplayMapper.CommitMarkTakenBackMessage : DisplayMapper.CommitChangedMessage;
+        await LoadAsync();
+    }
+
+    private async Task ReadAsync(Guid askId)
+    {
+        await Store.MarkReadAsync(SessionId, askId, CancellationToken.None);
+        await LoadAsync();
+    }
+
+    private async Task ResumeAsync(string message) =>
+        await CommandedAsync(await Store.ResumeAsync(OperatorId, SessionId, message, CancellationToken.None));
+
+    private async Task StopAsync() =>
+        await CommandedAsync(await Store.StopAsync(OperatorId, SessionId, CancellationToken.None));
+
+    private async Task CancelAsync(Guid commandId)
+    {
+        var canceled = await Store.CancelCommandAsync(OperatorId, commandId, CancellationToken.None);
+        Message = canceled ? DisplayMapper.CommandCanceledMessage : DisplayMapper.CommandNotCanceledMessage;
+        await LoadAsync();
+    }
+
+    private async Task CommandedAsync(bool sent)
+    {
+        Message = sent ? DisplayMapper.CommandSentMessage : DisplayMapper.CommandNotSentMessage;
         await LoadAsync();
     }
 
@@ -121,6 +317,7 @@ else
 
         await Store.AskAsync(OperatorId, SessionId, ask.Trim(), CancellationToken.None);
         Ask = null;
+        await Unsent.KeepAsync(UnsentText.Key(SessionId), null);
         await LoadAsync();
     }
 }

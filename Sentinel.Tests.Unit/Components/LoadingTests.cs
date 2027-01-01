@@ -7,7 +7,6 @@ using Sentinel.Components.Pages;
 using Sentinel.Components.Shared;
 using Sentinel.Conversations;
 using Sentinel.Feeds;
-using Sentinel.Listeners;
 using Sentinel.Sessions;
 using Sentinel.Tests.Unit.TestSupport;
 
@@ -82,37 +81,6 @@ public sealed class LoadingTests : IDisposable
         // Assert
         Assert.NotNull(cut.Find("#session-loading"));
         Assert.Empty(cut.FindAll("#session-missing"));
-    }
-
-    [Fact]
-    public void BoardPage_StillLoading_DoesNotSayItIsMissing()
-    {
-        // Arrange
-        var caretaker = ListenerFixtures.Online(ListenerFixtures.Definition(ListenerKind.Caretaker));
-        _harness.Listeners(caretaker);
-        _harness.Feeds.Setup(feeds => feeds.GetBoardAsync(caretaker.Id)).Returns(Unfinished<BoardSnapshot?>());
-
-        // Act
-        var cut = _harness.Context.Render<BoardPage>();
-
-        // Assert
-        Assert.Empty(cut.FindAll("#board-none"));
-    }
-
-    [Fact]
-    public void AuditsPage_StillLoading_DoesNotSayItIsEmpty()
-    {
-        // Arrange
-        var caretaker = ListenerFixtures.Online(ListenerFixtures.Definition(ListenerKind.Caretaker));
-        _harness.Listeners(caretaker);
-        _harness.Feeds.Setup(feeds => feeds.GetBoardAsync(caretaker.Id)).Returns(Unfinished<BoardSnapshot?>());
-
-        // Act
-        var cut = _harness.Context.Render<AuditsPage>();
-
-        // Assert
-        Assert.Empty(cut.FindAll("#audits-none"));
-        Assert.Empty(cut.FindAll("#audit-reports"));
     }
 
     [Fact]

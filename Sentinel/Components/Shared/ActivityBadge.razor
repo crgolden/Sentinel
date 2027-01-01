@@ -1,0 +1,19 @@
+@inject TimeProvider Clock
+
+<span class="@Styles.Badge @DisplayMapper.BadgeClass(Shown)" id="@Id">@DisplayMapper.Label(Shown)</span>
+
+@code {
+    [Parameter]
+    [EditorRequired]
+    public DateTimeOffset LastSeenAt { get; set; }
+
+    [Parameter]
+    [EditorRequired]
+    public DateTimeOffset? OverAt { get; set; }
+
+    [Parameter]
+    [EditorRequired]
+    public required string Id { get; set; }
+
+    private SessionPresence Shown => DisplayMapper.Presence(LastSeenAt, OverAt, Clock.GetUtcNow());
+}

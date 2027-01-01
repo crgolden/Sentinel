@@ -1,0 +1,10 @@
+<time datetime="@At?.ToString(DisplayMapper.MachineTimestampFormat, CultureInfo.InvariantCulture)">@DisplayMapper.Timestamp(At, Clock)</time>
+
+@code {
+    [Parameter]
+    [EditorRequired]
+    public DateTimeOffset? At { get; set; }
+
+    [CascadingParameter]
+    private ReaderClock? Clock { get; set; }
+}

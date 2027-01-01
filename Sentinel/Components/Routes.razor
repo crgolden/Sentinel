@@ -2,9 +2,9 @@
     <Found Context="routeData">
         <AuthorizeRouteView RouteData="routeData" DefaultLayout="typeof(MainLayout)">
             <NotAuthorized>
-                <div class="container py-5" id="not-authorized">
-                    <h1 class="h4">Operator access required</h1>
-                    <p class="text-muted">Your account is signed in but does not hold the Sentinel operator role.</p>
+                <div class="@Styles.Header" id="not-authorized">
+                    <h1>Operator access required</h1>
+                    <p class="@Styles.Lede">Your account is signed in but does not hold the Sentinel operator role.</p>
                 </div>
             </NotAuthorized>
         </AuthorizeRouteView>

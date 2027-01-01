@@ -1,0 +1,37 @@
+@if (Permission is { } permission)
+{
+    <article class="@Styles.CardWaiting" id="@DisplayMapper.ElementId(ElementIds.Permission, permission.Id)">
+        <p class="@Styles.CardTitle">May it use @permission.Tool?</p>
+        <div class="@Styles.Meta"><span>Asked <Moment At="permission.RequestedAt" /></span></div>
+        <pre class="@Styles.Message">@permission.Detail</pre>
+        <p class="@Styles.Status">The first answer counts, here or on the machine.</p>
+        <div class="@Styles.Row">
+            <button type="button" class="@Styles.Primary" id="@DisplayMapper.ElementId(ElementIds.PermissionAllow, permission.Id)" disabled="@Busy" @onclick="() => DecideAsync(PermissionDecision.Allow)">Allow once</button>
+            <button type="button" class="@Styles.Dangerous" id="@DisplayMapper.ElementId(ElementIds.PermissionDeny, permission.Id)" disabled="@Busy" @onclick="() => DecideAsync(PermissionDecision.Deny)">Deny</button>
+        </div>
+    </article>
+}
+
+@code {
+    [Parameter]
+    [EditorRequired]
+    public SessionPermission? Permission { get; set; }
+
+    [Parameter]
+    [EditorRequired]
+    public EventCallback<PermissionDecided> OnDecided { get; set; }
+
+    private bool Busy { get; set; }
+
+    private async Task DecideAsync(PermissionDecision decision)
+    {
+        if (Permission is not { } permission)
+        {
+            return;
+        }
+
+        Busy = true;
+        await OnDecided.InvokeAsync(new PermissionDecided(permission, decision));
+        Busy = false;
+    }
+}

@@ -4,4 +4,5 @@ public enum OperatorWordsKind
 {
     Answer,
     Ask,
+    Permission,
 }

@@ -1,0 +1,75 @@
+@inherits LiveComponentBase
+@inject IOperatorSessionStore Store
+
+@if (Machines.Count > 0)
+{
+    <section class="@Styles.Panel" id="start-session">
+        <h2>Start a session</h2>
+        @if (Message is { } message)
+        {
+            <p class="@Styles.Notice" role="status" id="start-message">@message</p>
+        }
+        <select aria-label="Machine" id="start-machine" @bind="MachineId">
+            @foreach (var machineId in Machines.Select(machine => machine.Id))
+            {
+                <option value="@machineId">@machineId</option>
+            }
+        </select>
+        <div class="@Styles.Block">
+            @foreach (var machine in Machines)
+            {
+                <MachineReported @key="machine.Id" Machine="machine" />
+            }
+        </div>
+        <textarea rows="2" placeholder="What it should do" aria-label="What it should do" id="start-text" @bind="Text" @bind:event="oninput"></textarea>
+        <div class="@Styles.Row"><button type="button" class="@Styles.Primary" id="start-submit" disabled="@IsNullOrWhiteSpace(Text)" @onclick="StartAsync">Start</button></div>
+        @if (Commands.Count > 0)
+        {
+            <details class="@Styles.Fold">
+                <summary>Latest commands (@Commands.Count)</summary>
+                <CommandList Commands="Commands" OnCancel="CancelAsync" />
+            </details>
+        }
+    </section>
+}
+
+@code {
+    private IReadOnlyList<MachineStatus> Machines { get; set; } = [];
+
+    private IReadOnlyList<SessionCommand> Commands { get; set; } = [];
+
+    private string? MachineId { get; set; }
+
+    private string? Text { get; set; }
+
+    private string? Message { get; set; }
+
+    protected override bool Shows(StoreChange change) => change.Area is StoreArea.Sessions or StoreArea.Machines;
+
+    protected override async Task LoadAsync()
+    {
+        Machines = await Store.MachinesAsync(CancellationToken.None);
+        MachineId ??= Machines.Select(machine => machine.Id).FirstOrDefault();
+        Commands = await Store.CommandsAsync(CancellationToken.None);
+    }
+
+    private async Task CancelAsync(Guid commandId)
+    {
+        var canceled = await Store.CancelCommandAsync(OperatorId, commandId, CancellationToken.None);
+        Message = canceled ? DisplayMapper.CommandCanceledMessage : DisplayMapper.CommandNotCanceledMessage;
+        await LoadAsync();
+    }
+
+    private async Task StartAsync()
+    {
+        if (MachineId is not { } machineId || Text is not { } text || IsNullOrWhiteSpace(text))
+        {
+            return;
+        }
+
+        await Store.StartAsync(OperatorId, machineId, text.Trim(), CancellationToken.None);
+        Text = null;
+        Message = DisplayMapper.CommandSentMessage;
+        await LoadAsync();
+    }
+}

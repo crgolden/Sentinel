@@ -12,6 +12,7 @@
     <File Path="README.md" />
     <File Path="TESTING.md" />
   </Folder>
+  <Project Path="Sentinel.Listeners.Caretaker/Sentinel.Listeners.Caretaker.csproj" />
   <Project Path="Sentinel.Machine/Sentinel.Machine.csproj" />
   <Project Path="Sentinel.Migrations/Sentinel.Migrations.csproj" />
   <Project Path="Sentinel.Tests.Integration/Sentinel.Tests.Integration.csproj" />

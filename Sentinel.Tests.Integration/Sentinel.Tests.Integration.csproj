@@ -28,6 +28,7 @@
     <PackageReference Include="Microsoft.Agents.AI.Hosting.A2A.AspNetCore" Version="1.28.0-preview.261106.1" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="11.0.1" />
     <PackageReference Include="Microsoft.AspNetCore.TestHost" Version="11.0.1" />
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" Version="11.1.0" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
     <PackageReference Include="Shared" Version="2.0.0" />
     <PackageReference Include="SonarAnalyzer.CSharp" Version="10.38.0.16364">
@@ -44,6 +45,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="../Sentinel.Listeners.Caretaker/Sentinel.Listeners.Caretaker.csproj" />
     <ProjectReference Include="../Sentinel.Machine/Sentinel.Machine.csproj" />
     <ProjectReference Include="../Sentinel.Migrations/Sentinel.Migrations.csproj" />
     <ProjectReference Include="../Sentinel/Sentinel.csproj" />

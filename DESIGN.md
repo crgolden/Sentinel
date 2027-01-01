@@ -1,20 +1,27 @@
 ---
 name: Sentinel
 colors:
-  online: "#198754"
-  offline: "#dc3545"
-  misconfigured: "#ffc107"
-  unknown: "#6c757d"
-  caretaker: "#0d6efd"
-  running: "#0dcaf0"
-  navbar: "#212529"
-  surface: "#f8f9fa"
+  background: "light-dark(#f4f5f2, #121411)"
+  surface: "light-dark(#ffffff, #1b1e1a)"
+  ink: "light-dark(#1b1d1a, #eef0ea)"
+  ink-2: "light-dark(#50544d, #c0c4ba)"
+  muted: "light-dark(#868a82, #8d9188)"
+  rule: "light-dark(#dfe1da, #2d312b)"
+  accent: "light-dark(#2f6b4f, #6fb58f)"
+  accent-ink: "light-dark(#ffffff, #0f1a14)"
+  wait: "light-dark(#b8741a, #e0a14a)"
+  done: "light-dark(#2f6b4f, #6fb58f)"
+  critical: "light-dark(#b3261e, #f06b63)"
+  info: "light-dark(#2a5d8f, #7fb2e6)"
 typography:
   body:
-    fontFamily: "Bootstrap's system sans-serif stack (--bs-font-sans-serif)"
-    fontSize: "1rem"
+    fontFamily: "Public Sans, system-ui, sans-serif"
+    fontSize: "15px"
+    lineHeight: 1.55
+  mono:
+    fontFamily: "JetBrains Mono, ui-monospace, monospace"
 rounded:
-  default: "0.375rem"
+  control: "5px"
 ---
 
 # Design Documentation
@@ -22,42 +29,54 @@ rounded:
 ## Overview
 
 A control panel for listeners: a dashboard of tiles, a page per listener with its conversation, status and
-artifacts, a chat with Sentinel itself, an approvals queue, and read-only views of the coordination board, audits,
-artifacts and the operator audit log. It is built from stock Bootstrap 5.3.8 classes with no authored CSS: in
-Development the stylesheet is the copy in `wwwroot/lib/bootstrap`, elsewhere the jsDelivr CDN with subresource
-integrity. Blazor's own reconnect banner is used as shipped. Color carries state and nothing else.
+artifacts, a chat with Sentinel itself, an approvals queue, a page per agent session, each machine's run queue, and
+read-only views of run results, investigations, the board of claims and hand-offs, reports, artifacts and the operator
+audit log.
+
+The framework is Tailwind CSS 4. `Sentinel/Styles/app.css` holds the theme tokens and the base rules for plain
+elements, and nothing else is authored: every other style is a utility class. The build compiles it to
+`wwwroot/app.css`, which git ignores. A class list used more than once is a constant in `Styles`, or a shared component.
+
+Blazor's own reconnect banner is used as shipped. Controls are disabled until a page is connected, and a notice with a
+reload link says so. A page that has crashed shows Blazor's error notice, also with a reload link, hidden until then.
 
 ## Colors
 
-| Token | Bootstrap class | Meaning |
-|---|---|---|
-| `online` | `border-success`, `bg-success` | the listener's card was fetched and validated; a feed reports healthy; a turn completed |
-| `offline` | `border-danger`, `bg-danger` | the card could not be fetched; a feed reports unhealthy; a turn failed; a high-risk approval |
-| `misconfigured` | `border-warning`, `bg-warning text-dark` | the card points outside the configured address; a feed reports degraded; a turn awaits approval; a low-risk approval |
-| `unknown` | `border-secondary`, `bg-secondary` | not yet checked; an interrupted or canceled turn |
-| `caretaker` | `border-primary`, `bg-primary` | the caretaker's tile and badge, whatever its state |
-| `running` | `bg-info text-dark` | a turn in progress |
+Each token holds its light and dark value, and the reader's system setting picks one. Color carries state and nothing
+else.
 
-Transcript entries use `list-group-item-primary` for the operator, plain `list-group-item` for the agent,
-`list-group-item-warning` for an approval request, `list-group-item-info` for a decision, `list-group-item-light` for
-a status line and `list-group-item-danger` for an error. `DisplayMapper` is the only place these classes are chosen.
+| Token | Meaning |
+|---|---|
+| `done` | online, healthy, completed, committed, active |
+| `wait` | waiting on the operator; degraded; the card points outside the configured address; a low-risk approval |
+| `critical` | offline, unhealthy, failed; a high-risk approval; a button that stops or removes something |
+| `info` | the caretaker, whatever its state; a turn in progress; a decision |
+| `muted` | not yet checked, interrupted, canceled, quiet; secondary text |
+| `accent` | links, the primary button, the focus ring, the operator's own words |
+
+`DisplayMapper` is the only place a state's color is chosen.
 
 ## Typography
 
-Bootstrap's defaults throughout. Page titles are `h1.h3`; section titles `h2.h5`; card headers `fw-semibold`;
-timestamps and secondary text `small text-muted`; ids (session ids, operator ids) `font-monospace`. Transcript text and
-artifact content render in `pre` so line breaks survive.
+Public Sans for text and JetBrains Mono for ids, paths, commands and messages. Each page has one `h1`; sections are
+`h2` with their count in the heading. What a reader wrote or an agent reported keeps its line breaks. Every time shows
+in the reader's own time zone and format, and in UTC until the page is connected.
 
 ## Layout
 
-- A dark top navbar: brand, Dashboard, Sentinel chat, Approvals, Board, Audits, Artifacts, Audit log, and **Log out**
-  (a POST with an antiforgery token).
-- The dashboard is a responsive grid of listener tiles (`row-cols-1`, `row-cols-md-2`, `row-cols-xl-3`, `g-4`), the
-  caretaker first, then pinned listeners, then the rest by name, with a pending-approvals button above it.
-- A listener page is two columns on large screens: the conversation (`col-lg-7`) beside status and artifacts
-  (`col-lg-5`).
-- Approval cards show the tool, the target, the risk badge, the exact arguments in a `pre`, an optional reason, and
-  Approve / Reject buttons.
+- A top bar: brand, Dashboard, Sentinel chat, Approvals, Sessions, Run queue, Run results, Investigations, Board,
+  Reports, Artifacts, Audit log, and **Log out** (a POST with an antiforgery token).
+- Every section says under its heading what it is for, and an empty one says so in a dashed box.
+- A card has a colored left edge: `wait` while it needs the operator, `done` once settled.
+- A session page is one column in the order the operator works: goal, questions for the session, questions waiting on
+  the operator, commit messages, then what is settled, folded with its count. The first option of a question is the
+  session's recommendation and stands out; one click on any option answers.
+- A report fills the window's height in a bordered frame below its findings.
+- The dashboard is a responsive grid of listener tiles, the caretaker first, then pinned listeners, then the rest by
+  name, with a pending-approvals button above it.
+- A listener page is two columns on large screens: the conversation beside status and artifacts.
+- Approval cards show the tool, the target, the risk badge, the exact arguments, an optional reason, and Approve and
+  Reject buttons.
 
 ## Element ids
 

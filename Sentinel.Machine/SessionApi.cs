@@ -14,6 +14,10 @@ public sealed class SessionApi(IHttpClientFactory httpClientFactory) : ISessionA
 
     private const string Route = "api/agent-sessions";
 
+    private const string StatusRoute = "api/machine-status";
+
+    private const string MachineSegment = "machine";
+
     private const string ChangesAfter = "changes?after=";
 
     private const string ActivitySegment = "activity";
@@ -21,6 +25,24 @@ public sealed class SessionApi(IHttpClientFactory httpClientFactory) : ISessionA
     private const string CommitMessagesSegment = "commit-messages";
 
     private const string LandedSegment = "landed";
+
+    private const string ReportsSegment = "reports";
+
+    private const string ContentSegment = "content";
+
+    public async Task CheckInAsync(MachineReport report, CancellationToken cancellationToken)
+    {
+        using var client = httpClientFactory.CreateClient(ClientName);
+        using var response = await client.PutAsJsonAsync(new Uri(StatusRoute, UriKind.Relative), report, cancellationToken);
+        response.EnsureSuccessStatusCode();
+    }
+
+    public async Task MoveHereAsync(string sessionId, CancellationToken cancellationToken)
+    {
+        using var client = httpClientFactory.CreateClient(ClientName);
+        using var response = await client.PutAsync(new Uri($"{SessionPath(sessionId)}/{MachineSegment}", UriKind.Relative), null, cancellationToken);
+        response.EnsureSuccessStatusCode();
+    }
 
     public async Task<IReadOnlyList<string>> SessionIdsAsync(CancellationToken cancellationToken)
     {
@@ -60,6 +82,25 @@ public sealed class SessionApi(IHttpClientFactory httpClientFactory) : ISessionA
 
         response.EnsureSuccessStatusCode();
         return null;
+    }
+
+    public async Task<SentReport?> SendReportAsync(ReportFile report, byte[] content, CancellationToken cancellationToken)
+    {
+        using var client = httpClientFactory.CreateClient(ClientName);
+        using var body = new ByteArrayContent(content);
+        body.Headers.ContentType = new MediaTypeHeaderValue(MediaTypeNames.Text.Html);
+        var contentPath = new Uri($"{Route}/{Uri.EscapeDataString(report.SessionId)}/{ReportsSegment}/{Uri.EscapeDataString(report.Id)}/{ContentSegment}", UriKind.Relative);
+        using var response = await client.PutAsync(contentPath, body, cancellationToken);
+        switch (response.StatusCode)
+        {
+            case HttpStatusCode.NotFound:
+                return null;
+            case HttpStatusCode.BadRequest or HttpStatusCode.RequestEntityTooLarge:
+                return new SentReport(report.Version, $"{response.StatusCode}: {await response.Content.ReadAsStringAsync(cancellationToken)}");
+            default:
+                response.EnsureSuccessStatusCode();
+                return new SentReport(report.Version, null);
+        }
     }
 
     public async Task<StoredSession?> FindAsync(string sessionId, CancellationToken cancellationToken)

@@ -94,6 +94,19 @@ public sealed class DisplayMapperTests
     }
 
     [Fact]
+    public void Commit_MarkedByTheOperator_IsLabeledApartFromALanding()
+    {
+        // Arrange
+        var commit = SessionFixtures.Commit() with { MarkedAt = Generated.NewUtcTimestamp() };
+
+        // Act
+        string[] actual = [DisplayMapper.Label(commit), DisplayMapper.BadgeClass(commit)];
+
+        // Assert
+        Assert.Equal([DisplayMapper.MarkedCommittedLabel, DisplayMapper.Neutral], actual);
+    }
+
+    [Fact]
     public void Commit_Landed_IsLabeledCommitted()
     {
         // Arrange
@@ -104,6 +117,24 @@ public sealed class DisplayMapperTests
 
         // Assert
         Assert.Equal([DisplayMapper.CommittedLabel, DisplayMapper.Neutral], actual);
+    }
+
+    [Theory]
+    [InlineData(CommandOutcome.Done, DisplayMapper.DoneLabel, DisplayMapper.Success)]
+    [InlineData(CommandOutcome.Refused, DisplayMapper.RefusedLabel, DisplayMapper.Warning)]
+    [InlineData(CommandOutcome.Failed, DisplayMapper.FailedLabel, DisplayMapper.Danger)]
+    [InlineData(CommandOutcome.Expired, DisplayMapper.ExpiredLabel, DisplayMapper.Warning)]
+    [InlineData(CommandOutcome.Canceled, DisplayMapper.CanceledLabel, DisplayMapper.Neutral)]
+    public void CommandOutcome_MapsToLabelAndBadge(CommandOutcome outcome, string label, string badge)
+    {
+        // Arrange
+        var command = SessionFixtures.Command() with { Outcome = outcome };
+
+        // Act
+        string[] actual = [DisplayMapper.Label(command), DisplayMapper.BadgeClass(command)];
+
+        // Assert
+        Assert.Equal([label, badge], actual);
     }
 
     [Theory]
@@ -215,6 +246,74 @@ public sealed class DisplayMapperTests
 
         // Assert
         Assert.Equal(DisplayMapper.NeverTimestamp, actual);
+    }
+
+    [Fact]
+    public void Presence_FollowsWhenTheSessionWasLastSeenAndWhetherItIsOver()
+    {
+        // Arrange
+        var now = Generated.NewUtcTimestamp();
+        var longAgo = now - DisplayMapper.ActiveWindow - Generated.NewHeartbeatInterval();
+
+        // Act
+        var presences = (DisplayMapper.Presence(now, null, now), DisplayMapper.Presence(longAgo, null, now), DisplayMapper.Presence(now, now, now));
+
+        // Assert
+        Assert.Equal((SessionPresence.Active, SessionPresence.Quiet, SessionPresence.Ended), presences);
+    }
+
+    [Fact]
+    public void Coverage_NoFileIsCovered_SaysNoGateCoversThem()
+    {
+        // Act
+        var line = DisplayMapper.Coverage(new CommitFacts { GateCoveredCount = CommitFacts.NoFiles, GateState = Generated.NewLettersOnlyToken() });
+
+        // Assert
+        Assert.Equal(DisplayMapper.NoGateCoverage, line);
+    }
+
+    [Fact]
+    public void Coverage_NoGateState_SaysNothing()
+    {
+        // Act
+        var line = DisplayMapper.Coverage(new CommitFacts());
+
+        // Assert
+        Assert.Null(line);
+    }
+
+    [Fact]
+    public void Coverage_GateNotCurrent_NamesItsStateAndHowManyFilesItCovers()
+    {
+        // Arrange
+        var facts = new CommitFacts { GateState = Generated.NewLettersOnlyToken(), GateCoveredCount = Generated.NewCount(), FileCount = Generated.NewCount() };
+
+        // Act
+        var line = DisplayMapper.Coverage(facts);
+
+        // Assert
+        var covered = string.Format(System.Globalization.CultureInfo.InvariantCulture, DisplayMapper.CoveredFilesFormat, facts.GateCoveredCount, facts.FileCount);
+        Assert.Equal(string.Format(System.Globalization.CultureInfo.InvariantCulture, DisplayMapper.OutdatedCoverageFormat, facts.GateState, covered), line);
+    }
+
+    [Fact]
+    public void Readiness_GateRunning_IsNotReadyEvenWhenTheSessionSaidSo()
+    {
+        // Act
+        var line = DisplayMapper.Readiness(SessionFixtures.Commit(), new CommitFacts { GateState = CommitFacts.RunningGateState });
+
+        // Assert
+        Assert.Equal($"{DisplayMapper.NotReadyToCommit} {DisplayMapper.GateRunningReason}", line);
+    }
+
+    [Fact]
+    public void Readiness_NotReadyWithoutAReason_SaysNoneWasGiven()
+    {
+        // Act
+        var line = DisplayMapper.Readiness(SessionFixtures.Commit() with { Ready = false }, new CommitFacts());
+
+        // Assert
+        Assert.Equal($"{DisplayMapper.NotReadyToCommit} {DisplayMapper.NoReasonGiven}", line);
     }
 
     [Fact]

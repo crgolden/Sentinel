@@ -1,0 +1,64 @@
+@page "/reports"
+@inherits LiveComponentBase
+@inject IBoardReader Reader
+@inject IListenerDirectory Directory
+@inject IFeedReader Feeds
+
+<PageTitle>Reports</PageTitle>
+
+<header class="@Styles.Header">
+    <h1>Reports (@Reports.Count)</h1>
+    <p class="@Styles.Lede">What each audit found, newest first. A report keeps the page its session made for it.</p>
+</header>
+@if (IsLoaded && Reports.Count == 0)
+{
+    <p class="@Styles.EmptyState" id="reports-empty">No session has sent a report.</p>
+}
+@if (Reports.Count > 0)
+{
+    <div class="@Styles.TableFrame">
+        <table id="reports">
+            <thead><tr><th>Report</th><th>Kind</th><th>Summary</th><th>Findings</th><th>Machine</th><th>Produced</th></tr></thead>
+            <tbody>
+                @foreach (var (listed, index) in Reports.Select((listed, index) => (listed, index)))
+                {
+                    <tr id="@DisplayMapper.ElementId(ElementIds.ReportRow, index)">
+                        <td><a href="@PageRoutes.Report(listed.SessionId, listed.Report.Id)" id="@DisplayMapper.ElementId(ElementIds.ReportLink, index)">@listed.Report.Title</a></td>
+                        <td>@listed.Report.Kind</td>
+                        <td>@listed.Report.Summary</td>
+                        <td>@listed.Report.Findings.Count</td>
+                        <td>@listed.MachineId</td>
+                        <td><Moment At="listed.Report.ProducedAt" /></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+<section>
+    <h2>From listeners (@FromListeners.Count)</h2>
+    @if (IsLoaded)
+    {
+        <ArtifactList Items="FromListeners" Id="listener-reports" />
+    }
+</section>
+
+@code {
+    private IReadOnlyList<ListedReport> Reports { get; set; } = [];
+
+    private IReadOnlyList<ArtifactItem> FromListeners { get; set; } = [];
+
+    protected override bool Shows(StoreChange change) => change.Area is StoreArea.Reports or StoreArea.Feeds;
+
+    protected override async Task LoadAsync()
+    {
+        Reports = await Reader.ReportsAsync(CancellationToken.None);
+        List<ArtifactItem> published = [];
+        foreach (var listener in Directory.Listeners)
+        {
+            published.AddRange((await Feeds.GetArtifactsAsync(listener.Id))?.Items.Where(item => item.Kind == ArtifactKind.AuditReport) ?? []);
+        }
+
+        FromListeners = [.. published.OrderByDescending(item => item.ProducedAt)];
+    }
+}

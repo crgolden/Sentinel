@@ -1,33 +1,33 @@
-<div class="card" id="@Id">
+<div id="@Id">
     @if (Items.Count == 0)
     {
-        <div class="card-body text-muted small" id="@DisplayMapper.ElementId(Id, ElementIds.EmptyState)">No artifacts.</div>
+        <p class="@Styles.EmptyState" id="@DisplayMapper.ElementId(Id, ElementIds.EmptyState)">No artifacts.</p>
     }
     else
     {
-        <ul class="list-group list-group-flush">
+        <ul class="@Styles.Rows">
             @foreach (var item in Items)
             {
-                <li class="list-group-item" id="@DisplayMapper.ElementId(ElementIds.Artifact, item.Id)">
-                    <div class="d-flex justify-content-between">
-                        <span class="fw-semibold">@item.Title</span>
-                        <span class="badge bg-secondary">@item.Kind</span>
+                <li class="@Styles.RowEntry" id="@DisplayMapper.ElementId(ElementIds.Artifact, item.Id)">
+                    <div class="@Styles.CardHead">
+                        <span class="@Styles.Strong">@item.Title</span>
+                        <span class="@Styles.Badge @DisplayMapper.Neutral">@item.Kind</span>
                     </div>
-                    <div class="small text-muted">@DisplayMapper.Timestamp(item.ProducedAt)</div>
+                    <p class="@Styles.Muted"><Moment At="item.ProducedAt" /></p>
                     @if (item.Summary is { } summary)
                     {
-                        <p class="small mb-1">@summary</p>
+                        <p class="@Styles.Plain">@summary</p>
                     }
                     @if (item.Text is { } text)
                     {
-                        <details>
-                            <summary class="small">Show content</summary>
-                            <pre class="small mb-0 text-break">@text</pre>
+                        <details class="@Styles.Fold">
+                            <summary>Show content</summary>
+                            <pre class="@Styles.Message">@text</pre>
                         </details>
                     }
                     @if (item.Link is { } link)
                     {
-                        <a href="@link" class="small" target="_blank" rel="noopener noreferrer" id="@DisplayMapper.ElementId(ElementIds.ArtifactLink, item.Id)">Open</a>
+                        <a href="@link" target="_blank" rel="noopener noreferrer" id="@DisplayMapper.ElementId(ElementIds.ArtifactLink, item.Id)">Open</a>
                     }
                 </li>
             }

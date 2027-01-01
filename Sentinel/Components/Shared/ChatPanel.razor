@@ -1,48 +1,46 @@
-<div class="card" id="chat-panel">
-    <div class="card-header d-flex align-items-center justify-content-between">
-        <span class="fw-semibold">@Title</span>
+<section class="@Styles.Panel" id="chat-panel">
+    <div class="@Styles.CardHead">
+        <h2>@Title</h2>
         @if (Run is { } run)
         {
-            <span class="badge @DisplayMapper.BadgeClass(run.State)" id="chat-run-state">@DisplayMapper.Label(run.State)</span>
+            <span class="@Styles.Badge @DisplayMapper.BadgeClass(run.State)" id="chat-run-state">@DisplayMapper.Label(run.State)</span>
         }
     </div>
-    <ul class="list-group list-group-flush" id="chat-transcript">
+    <ul class="@Styles.Rows" id="chat-transcript">
         @if (IsLoaded && Entries.Count == 0 && Streaming.Length == 0)
         {
-            <li class="list-group-item text-muted small" id="chat-empty">No messages yet.</li>
+            <li class="@Styles.RowEntry" id="chat-empty">No messages yet.</li>
         }
         @foreach (var entry in Entries)
         {
-            <li class="list-group-item @DisplayMapper.EntryClass(entry)" id="@DisplayMapper.ElementId(ElementIds.TranscriptEntry, entry.Id)">
-                <div class="d-flex justify-content-between small text-muted">
+            <li class="@Styles.TranscriptEntry @DisplayMapper.EntryClass(entry)" id="@DisplayMapper.ElementId(ElementIds.TranscriptEntry, entry.Id)">
+                <div class="@Styles.Meta">
                     <span>@DisplayMapper.Label(entry.Role)</span>
-                    <span>@DisplayMapper.Timestamp(entry.At)</span>
+                    <Moment At="entry.At" />
                 </div>
-                <pre class="mb-0 text-break">@entry.Text</pre>
+                <p class="@Styles.Spoken">@entry.Text</p>
                 @if (entry.Kind == TranscriptEntryKind.ApprovalRequested)
                 {
-                    <a href="@PageRoutes.Approvals" class="small" id="@DisplayMapper.ElementId(ElementIds.TranscriptApproval, entry.Id)">Review on the approvals page</a>
+                    <a href="@PageRoutes.Approvals" id="@DisplayMapper.ElementId(ElementIds.TranscriptApproval, entry.Id)">Review on the approvals page</a>
                 }
             </li>
         }
         @if (Streaming.Length > 0)
         {
-            <li class="list-group-item" id="chat-streaming">
-                <div class="small text-muted">@DisplayMapper.Label(TranscriptRole.Agent)</div>
-                <pre class="mb-0 text-break">@Streaming</pre>
+            <li class="@Styles.TranscriptEntry @DisplayMapper.EntryDefault" id="chat-streaming">
+                <p class="@Styles.Muted">@DisplayMapper.Label(TranscriptRole.Agent)</p>
+                <p class="@Styles.Spoken">@Streaming</p>
             </li>
         }
     </ul>
-    <div class="card-footer">
-        <form @onsubmit="SendAsync" id="chat-form">
-            <div class="input-group">
-                <textarea class="form-control" rows="2" id="chat-input" @bind="Draft" @bind:event="oninput" disabled="@(!CanSend)"></textarea>
-                <button type="submit" class="btn btn-primary" id="chat-send" disabled="@(!CanSend || IsNullOrWhiteSpace(Draft))">Send</button>
-                @if (IsRunning)
-                {
-                    <button type="button" class="btn btn-outline-danger" id="chat-cancel" @onclick="Cancel">Cancel</button>
-                }
-            </div>
-        </form>
-    </div>
-</div>
+    <form class="@Styles.Body" @onsubmit="SendAsync" id="chat-form">
+        <textarea rows="2" aria-label="Your message" id="chat-input" @bind="Draft" @bind:event="oninput" disabled="@(!CanSend)"></textarea>
+        <div class="@Styles.Row">
+            <button type="submit" class="@Styles.Primary" id="chat-send" disabled="@(!CanSend || IsNullOrWhiteSpace(Draft))">Send</button>
+            @if (IsRunning)
+            {
+                <button type="button" class="@Styles.Dangerous" id="chat-cancel" @onclick="Cancel">Cancel</button>
+            }
+        </div>
+    </form>
+</section>

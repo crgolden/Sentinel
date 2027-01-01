@@ -1,0 +1,34 @@
+<ul class="@Styles.Rows" id="command-list">
+    @foreach (var command in Commands)
+    {
+        <li class="@Styles.RowEntry" id="@DisplayMapper.ElementId(ElementIds.CommandRow, command.Id)">
+            <div class="@Styles.Row">
+                <span class="@Styles.Badge @DisplayMapper.BadgeClass(command)">@DisplayMapper.Label(command)</span>
+                <a href="@PageRoutes.Session(command.SessionId)" id="@DisplayMapper.ElementId(ElementIds.CommandSession, command.Id)">@command.Action</a>
+                <span class="@Styles.Muted">on @command.MachineId, <Moment At="command.RequestedAt" /></span>
+            </div>
+            @if (command.Message is { } message)
+            {
+                <p class="@Styles.Plain">@message</p>
+            }
+            @if (command.Detail is { } detail)
+            {
+                <p class="@Styles.Muted">@detail</p>
+            }
+            @if (command is { TakenAt: null, CompletedAt: null })
+            {
+                <div class="@Styles.Row"><button type="button" id="@DisplayMapper.ElementId(ElementIds.CommandCancel, command.Id)" @onclick="() => OnCancel.InvokeAsync(command.Id)">Cancel</button></div>
+            }
+        </li>
+    }
+</ul>
+
+@code {
+    [Parameter]
+    [EditorRequired]
+    public IReadOnlyList<SessionCommand> Commands { get; set; } = [];
+
+    [Parameter]
+    [EditorRequired]
+    public EventCallback<Guid> OnCancel { get; set; }
+}

@@ -1,8 +1,6 @@
 namespace Sentinel.Machine;
 
-using System.Diagnostics;
 using System.Globalization;
-using System.Text;
 using Microsoft.Extensions.Options;
 
 public sealed class GitCommitHistory(IOptions<GitOptions> options) : ICommitHistory
@@ -26,24 +24,12 @@ public sealed class GitCommitHistory(IOptions<GitOptions> options) : ICommitHist
             return false;
         }
 
-        var start = new ProcessStartInfo(Environment.ExpandEnvironmentVariables(options.Value.Path), [InFolder, checkout, Setting, NoFileMonitor, Log, OnOrigin, $"{Since}{since.ToString(RoundTripFormat, CultureInfo.InvariantCulture)}", WholeMessages])
-        {
-            CreateNoWindow = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            StandardOutputEncoding = Encoding.UTF8,
-        };
-        using var process = Process.Start(start) ?? throw new InvalidOperationException("Git did not start.");
-        var output = process.StandardOutput.ReadToEndAsync(cancellationToken);
-        var error = process.StandardError.ReadToEndAsync(cancellationToken);
-        await process.WaitForExitAsync(cancellationToken);
-        if (process.ExitCode != 0)
-        {
-            throw new InvalidOperationException($"Git could not read the commits of '{checkout}': {await error}");
-        }
-
+        var written = await ProgramOutput.ReadAsync(
+            Environment.ExpandEnvironmentVariables(options.Value.Path),
+            [InFolder, checkout, Setting, NoFileMonitor, Log, OnOrigin, $"{Since}{since.ToString(RoundTripFormat, CultureInfo.InvariantCulture)}", WholeMessages],
+            cancellationToken);
         var expected = Plain(message);
-        return (await output).Split(MessageEnd).Any(written => string.Equals(Plain(written), expected, StringComparison.Ordinal));
+        return written.Split(MessageEnd).Any(landed => string.Equals(Plain(landed), expected, StringComparison.Ordinal));
     }
 
     private static string Plain(string message) => message.Replace(WindowsNewline, Newline, StringComparison.Ordinal).Trim();

@@ -4,5 +4,4 @@ public enum FeedKind
 {
     Status,
     Artifacts,
-    Board,
 }

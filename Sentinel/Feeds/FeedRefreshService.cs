@@ -10,10 +10,10 @@ public sealed class FeedRefreshService(
     IFeedCache feedCache,
     TimeProvider timeProvider,
     IOptions<FeedRefreshOptions> options,
-    Telemetry telemetry) : BackgroundService
+    Telemetry telemetry,
+    StoreChanges changes) : BackgroundService
 {
-    internal static IReadOnlyList<FeedKind> KindsFor(ListenerKind kind) =>
-        kind == ListenerKind.Caretaker ? [FeedKind.Status, FeedKind.Artifacts, FeedKind.Board] : [FeedKind.Status, FeedKind.Artifacts];
+    private static readonly IReadOnlyList<FeedKind> Kinds = [FeedKind.Status, FeedKind.Artifacts];
 
     internal async Task RefreshAllAsync(CancellationToken cancellationToken)
     {
@@ -34,7 +34,7 @@ public sealed class FeedRefreshService(
 
     private async Task RefreshAsync(ListenerDefinition listener, CancellationToken cancellationToken)
     {
-        foreach (var kind in KindsFor(listener.Kind))
+        foreach (var kind in Kinds)
         {
             try
             {
@@ -43,6 +43,8 @@ public sealed class FeedRefreshService(
                     var json = await feedClient.GetAsync(listener, kind, cancellationToken);
                     await feedCache.StoreAsync(listener.Id, kind, json);
                 }
+
+                changes.Announce(StoreArea.Feeds, listener.Id);
             }
             catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
             {

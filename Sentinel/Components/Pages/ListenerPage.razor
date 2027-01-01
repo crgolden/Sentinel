@@ -8,47 +8,46 @@
 
 @if (Snapshot is not { } snapshot)
 {
-    <h1 class="h4" id="listener-missing">Unknown listener</h1>
-    <p class="text-muted">No listener with this id is configured.</p>
+    <h1 id="listener-missing">Unknown listener</h1>
+    <p class="@Styles.Lede">No listener with this id is configured.</p>
 }
 else
 {
-    <div class="d-flex align-items-center gap-3 mb-4">
-        <h1 class="h3 mb-0" id="listener-title">@snapshot.Definition.DisplayName</h1>
+    <header class="@Styles.Row">
+        <h1 id="listener-title">@snapshot.Definition.DisplayName</h1>
         <StatusBadge State="snapshot.State" Id="listener-page-state" />
         @if (snapshot.Definition.Kind == ListenerKind.Caretaker)
         {
-            <span class="badge bg-primary" id="listener-page-caretaker">Caretaker</span>
+            <span class="@Styles.Badge @DisplayMapper.Info" id="listener-page-caretaker">Caretaker</span>
         }
-    </div>
-    <div class="row g-4">
-        <div class="col-lg-7">
-            <ChatPanel Conversation="Conversation" Title="Conversation" Enabled="@(snapshot.State == ListenerState.Online)" />
-        </div>
-        <div class="col-lg-5">
-            <div class="card mb-4" id="listener-status">
-                <div class="card-header fw-semibold">Status</div>
+    </header>
+    <div class="@Styles.Split">
+        <ChatPanel Conversation="Conversation" Title="Conversation" Enabled="@(snapshot.State == ListenerState.Online)" />
+        <div class="@Styles.Section">
+            <section class="@Styles.Panel" id="listener-status">
+                <h2>Status</h2>
                 @if (Status is { } status)
                 {
-                    <div class="card-body">
-                        <p class="mb-2"><span class="badge @DisplayMapper.BadgeClass(status.Health)" id="listener-status-health">@status.Health</span> @status.Summary</p>
-                        <p class="small text-muted mb-0">Reported @DisplayMapper.Timestamp(status.GeneratedAt)</p>
-                    </div>
-                    <ul class="list-group list-group-flush">
+                    <p class="@Styles.Plain"><span class="@Styles.Badge @DisplayMapper.BadgeClass(status.Health)" id="listener-status-health">@status.Health</span> @status.Summary</p>
+                    <p class="@Styles.Muted">Reported <Moment At="status.GeneratedAt" /></p>
+                    <ul class="@Styles.Rows">
                         @foreach (var check in status.Checks)
                         {
-                            <li class="list-group-item d-flex justify-content-between">
-                                <span>@check.Name <span class="small text-muted">@check.Detail</span></span>
-                                <span class="badge @DisplayMapper.BadgeClass(check.Health)">@check.Health</span>
+                            <li class="@Styles.RowEntry">
+                                <div class="@Styles.CardHead">
+                                    <span>@check.Name</span>
+                                    <span class="@Styles.Badge @DisplayMapper.BadgeClass(check.Health)">@check.Health</span>
+                                </div>
+                                <p class="@Styles.Muted">@check.Detail</p>
                             </li>
                         }
                     </ul>
                 }
                 else if (IsLoaded)
                 {
-                    <div class="card-body text-muted small" id="listener-status-none">This listener has not published a status feed.</div>
+                    <p class="@Styles.Status" id="listener-status-none">This listener has not published a status feed.</p>
                 }
-            </div>
+            </section>
             @if (IsLoaded)
             {
                 <ArtifactList Items="Artifacts" Id="listener-artifacts" />

@@ -10,8 +10,8 @@ Run every command from the repo root.
 
 | Tier | Trait | Requires | Runs in CI | Floor |
 |------|-------|----------|------------|-------|
-| Unit | `Category=Unit` | Nothing | Every push and pull request | 268 |
-| Integration | `Category=Integration` | Redis with a password, on database 1; PostgreSQL | Push to `main` and manual dispatch | 49 |
+| Unit | `Category=Unit` | Nothing | Every push and pull request | 490 |
+| Integration | `Category=Integration` | Redis with a password, on database 1; PostgreSQL | Push to `main` and manual dispatch | 142 |
 
 The floor is the number of tests the tier must execute; fewer executed is a failure.
 
@@ -59,6 +59,8 @@ credentials.
 |---|---|
 | `SentinelWebApplicationFactory` | Boots `Program` with four configured listeners (online tool, online caretaker, misconfigured, offline), supplies the client secret, the Anthropic key and the listener list through host configuration, swaps the Claude chat client for `ScriptedChatClient`, routes every named listener HTTP client through `HostRoutingHandler`, and replaces sign-in with `IntegrationAuthHandler` |
 | `FakeListenerHost`, `FakeListenerHandler` | Real Agent Framework A2A hosts on `TestServer` (`AddA2AServer` in `ReturnTask` mode, `MapA2AHttpJson`, `MapA2AJsonRpc`, `MapWellKnownAgentCard`) with a custom `IAgentHandler`: echo replies, `approve:` messages that go to `input-required` with the approval data part, `slow:` messages that wait for cancellation, and the feed endpoints. They reject any request without the client-credentials token. This is the reference listener ([LISTENERS.md](LISTENERS.md)) |
+| `CaretakerFactory`, `ScriptedRuns` | Boot the caretaker listener against the same database, with a run the test scripts in place of the configured program |
+| `SettableClock` | The time the caretaker's store reads, set by the test |
 | `TokenEndpointHandler` | Answers the client-credentials token request, so the real `Duende.AccessTokenManagement` handler runs |
 | `IntegrationAuthHandler` | Signs a request in from the `X-Integration-Operator` and `X-Integration-Role` headers; without them the request is challenged with 401 |
 | `MachineTokens` | Signs machine access tokens with a key the bearer scheme is told to trust, so the real token validation and the `Sessions` policy run |

@@ -82,7 +82,6 @@ public sealed class FakeListenerHost : IAsyncDisposable
         });
         app.MapGet($"/{FeedContract.StatusPath}", () => Results.Text(feeds.Status, MediaTypeNames.Application.Json));
         app.MapGet($"/{FeedContract.ArtifactsPath}", () => Results.Text(feeds.Artifacts, MediaTypeNames.Application.Json));
-        app.MapGet($"/{FeedContract.BoardPath}", () => Results.Text(feeds.Board, MediaTypeNames.Application.Json));
         await app.StartAsync();
         return new FakeListenerHost(app, baseAddress, handler, unauthorized);
     }

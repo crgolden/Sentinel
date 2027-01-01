@@ -1,0 +1,94 @@
+@page "/investigations/{MachineId}/{InvestigationId}"
+@inherits LiveComponentBase
+@inject IOperatorInvestigationStore Store
+
+<PageTitle>Investigation</PageTitle>
+
+@if (Reported is { Investigation: { } investigation })
+{
+    <header class="@Styles.Header">
+        <span class="@Styles.Label">Investigation</span>
+        <h1 id="investigation-title">@investigation.Summary</h1>
+        <div class="@Styles.Meta" id="investigation-summary">
+            <span class="@Styles.Badge @DisplayMapper.BadgeClass(investigation.Status)">@DisplayMapper.Label(investigation.Status)</span>
+            <span>@investigation.Application on @MachineId</span>
+            <span>Opened <Moment At="investigation.OpenedAt" /></span>
+            <span>Changed <Moment At="investigation.ChangedAt" /></span>
+        </div>
+    </header>
+    @if (investigation.Cause is { } cause)
+    {
+        <section>
+            <h2>Cause</h2>
+            <p class="@Styles.Text" id="investigation-cause">@cause</p>
+        </section>
+    }
+    @if (investigation.ClosedReason is { } reason)
+    {
+        <p class="@Styles.Plain" id="investigation-closed-reason"><span class="@Styles.Strong">Closed:</span> @reason</p>
+    }
+    @if (investigation.Draft is { } draft)
+    {
+        <section class="@Styles.Panel" id="investigation-draft">
+            <div class="@Styles.CardHead">
+                <h2>Drafted fix in @draft.Repository</h2>
+                <span class="@Styles.Badge @DisplayMapper.BadgeClass(draft.Status)" id="investigation-draft-badge">@DisplayMapper.Label(draft.Status)</span>
+            </div>
+            <p class="@Styles.Muted">@draft.Branch @draft.Detail</p>
+            <ul class="@Styles.Bullets">
+                @foreach (var file in draft.Files)
+                {
+                    <li class="@Styles.Mono">@file</li>
+                }
+            </ul>
+            @if (draft.Patch is { } patch)
+            {
+                <details class="@Styles.Fold">
+                    <summary>Patch</summary>
+                    <pre class="@Styles.Message" id="investigation-patch">@patch</pre>
+                </details>
+            }
+        </section>
+    }
+    <section>
+        <h2>Runs (@investigation.Runs.Count)</h2>
+        @foreach (var (index, run) in investigation.Runs.Index())
+        {
+            <article class="@Styles.Panel" id="@DisplayMapper.ElementId(ElementIds.InvestigationRun, index)">
+                <p class="@Styles.CardTitle">@(run.Outcome ?? DisplayMapper.Label(run))</p>
+                <div class="@Styles.Meta">
+                    <span class="@Styles.Mono">@run.Id</span>
+                    <span>Queued <Moment At="run.QueuedAt" /></span>
+                    <span>Started <Moment At="run.StartedAt" /></span>
+                    <span>Completed <Moment At="run.CompletedAt" /></span>
+                    @if (run.SessionId is { } sessionId)
+                    {
+                        <span class="@Styles.Mono">@sessionId</span>
+                    }
+                </div>
+                @if (run.Report is { } report)
+                {
+                    <pre class="@Styles.Message" id="@DisplayMapper.ElementId(ElementIds.InvestigationReport, index)">@report</pre>
+                }
+            </article>
+        }
+    </section>
+}
+else if (IsLoaded)
+{
+    <p class="@Styles.EmptyState" id="investigation-missing">No machine has reported this investigation.</p>
+}
+
+@code {
+    [Parameter]
+    public string MachineId { get; set; } = nameof(MachineId);
+
+    [Parameter]
+    public string InvestigationId { get; set; } = nameof(InvestigationId);
+
+    private ReportedInvestigation? Reported { get; set; }
+
+    protected override bool Shows(StoreChange change) => change.Area == StoreArea.Investigations && string.Equals(change.Id, MachineId, StringComparison.Ordinal);
+
+    protected override async Task LoadAsync() => Reported = await Store.FindAsync(MachineId, InvestigationId, CancellationToken.None);
+}

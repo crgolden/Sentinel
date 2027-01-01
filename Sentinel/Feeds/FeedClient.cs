@@ -15,7 +15,6 @@ public sealed class FeedClient(IHttpClientFactory httpClientFactory, IOptions<Fe
         {
             FeedKind.Status => FeedContract.StatusPath,
             FeedKind.Artifacts => FeedContract.ArtifactsPath,
-            FeedKind.Board => FeedContract.BoardPath,
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
         };
         return new Uri(root, path);

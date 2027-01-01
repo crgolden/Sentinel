@@ -42,6 +42,17 @@ public sealed class HostingTests(SentinelWebApplicationFactory factory)
     }
 
     [Fact]
+    public async Task Stylesheet_ServedWithoutSignIn_HoldsTheThemeAndThePagesClasses()
+    {
+        using var client = factory.CreateClient();
+
+        var styles = await client.GetStringAsync(IntegrationConstants.Stylesheet, TestContext.Current.CancellationToken);
+
+        Assert.Contains(IntegrationConstants.ThemeToken, styles, StringComparison.Ordinal);
+        Assert.Contains($".{DisplayMapper.Success}", styles, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Dashboard_WithoutSignIn_IsChallenged()
     {
         using var client = factory.CreateClient();
@@ -76,5 +87,7 @@ public sealed class HostingTests(SentinelWebApplicationFactory factory)
         Assert.Contains(DisplayMapper.ElementId(ElementIds.ListenerTile, factory.ToolListenerId), body, StringComparison.Ordinal);
         Assert.Contains(DisplayMapper.ElementId(ElementIds.ListenerTile, factory.CaretakerListenerId), body, StringComparison.Ordinal);
         Assert.Contains(ElementIds.ConnectedContent, body, StringComparison.Ordinal);
+        Assert.Contains(ElementIds.ConnectionNotice, body, StringComparison.Ordinal);
+        Assert.Contains(ElementIds.FrameworkErrorNotice, body, StringComparison.Ordinal);
     }
 }

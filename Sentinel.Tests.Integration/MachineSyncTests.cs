@@ -21,7 +21,7 @@ public sealed class MachineSyncTests : IDisposable
     public MachineSyncTests(SentinelWebApplicationFactory factory)
     {
         _factory = factory;
-        _files = new SessionFiles(Options.Create(new SyncOptions(_folder.FullName, Generated.NewCount(), Generated.NewCount())));
+        _files = new SessionFiles(Options.Create(new SyncOptions(_folder.FullName, Generated.NewCount(), Generated.NewCount(), Generated.NewCount())));
         _sync = new SessionSync(_files, new SessionApi(new MachineClients(factory, factory.FirstMachine)), _history);
     }
 
@@ -33,7 +33,7 @@ public sealed class MachineSyncTests : IDisposable
         var question = SessionUploads.Question();
         await WriteRecordAsync(SessionUploads.Empty() with { Questions = [question] });
         await _sync.RunOnceAsync(true, TestContext.Current.CancellationToken);
-        await Operator.AnswerAsync(Generated.NewUserId(), _sessionId, question.Id, Generated.NewMessageText(), TestContext.Current.CancellationToken);
+        await Operator.AnswerAsync(Generated.NewUserId(), SessionUploads.Shown(_sessionId, question), Generated.NewMessageText(), TestContext.Current.CancellationToken);
 
         await _sync.RunOnceAsync(true, TestContext.Current.CancellationToken);
 
@@ -63,7 +63,7 @@ public sealed class MachineSyncTests : IDisposable
         var question = SessionUploads.Question();
         await WriteRecordAsync(SessionUploads.Empty() with { Questions = [question] });
         await _sync.RunOnceAsync(true, TestContext.Current.CancellationToken);
-        await Operator.AnswerAsync(Generated.NewUserId(), _sessionId, question.Id, Generated.NewMessageText(), TestContext.Current.CancellationToken);
+        await Operator.AnswerAsync(Generated.NewUserId(), SessionUploads.Shown(_sessionId, question), Generated.NewMessageText(), TestContext.Current.CancellationToken);
         _folder.Delete(true);
 
         await _sync.RunOnceAsync(true, TestContext.Current.CancellationToken);
@@ -87,6 +87,20 @@ public sealed class MachineSyncTests : IDisposable
         Assert.Equal(commit.Id, Assert.Single(written.Committed).Id);
         var stored = await Operator.FindAsync(_sessionId, TestContext.Current.CancellationToken);
         Assert.NotNull(Assert.Single(stored?.CommitMessages ?? []).LandedAt);
+    }
+
+    [Fact]
+    public async Task Sync_ReportFile_ReachesTheStoredReport()
+    {
+        var report = new SessionReport(Generated.NewLettersOnlyToken(), Generated.NewLettersOnlyToken(), Generated.NewDisplayName(), Generated.NewMessageText(), Generated.NewUtcTimestamp());
+        var content = Generated.NewMessageText();
+        await WriteRecordAsync(SessionUploads.Empty() with { Reports = [report] });
+        var folder = _folder.CreateSubdirectory(Path.Combine(IntegrationConstants.ReportsFolder, _sessionId));
+        await File.WriteAllTextAsync(Path.Combine(folder.FullName, $"{report.Id}{IntegrationConstants.ReportExtension}"), content, TestContext.Current.CancellationToken);
+
+        await _sync.RunOnceAsync(true, TestContext.Current.CancellationToken);
+
+        Assert.Equal(content, await _factory.Services.GetRequiredService<IBoardReader>().ReportContentAsync(_sessionId, report.Id, TestContext.Current.CancellationToken));
     }
 
     [Fact]

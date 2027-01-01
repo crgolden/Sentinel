@@ -8,4 +8,13 @@ public sealed record OperatorChanges(long Revision, IReadOnlyList<OperatorRow> A
 {
     [AllowNull]
     public IReadOnlyList<CommittedRow> Committed { get => field; init => field = value ?? []; } = [];
+
+    [AllowNull]
+    public IReadOnlyList<MarkedRow> Marked { get => field; init => field = value ?? []; } = [];
+
+    [AllowNull]
+    public IReadOnlyList<HandoffRow> Handoffs { get => field; init => field = value ?? []; } = [];
+
+    [AllowNull]
+    public IReadOnlyList<OperatorRow> Decided { get => field; init => field = value ?? []; } = [];
 }

@@ -34,18 +34,39 @@ if (args is [setSecretCommand])
 var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { Args = args, ContentRootPath = AppContext.BaseDirectory });
 builder.Configuration.AddJsonFile(defaultsFile, false, false).AddJsonFile(settingsFile, false, false);
 var machineOptions = Section<MachineOptions>(builder.Configuration);
+var runResultOptions = Section<RunResultOptions>(builder.Configuration);
+var sessionStateOptions = Section<SessionStateOptions>(builder.Configuration);
+var investigationOptions = Section<InvestigationOptions>(builder.Configuration);
 var clientSecret = Encoding.UTF8.GetString(ProtectedData.Unprotect(await File.ReadAllBytesAsync(secretPath), null, DataProtectionScope.CurrentUser));
 builder.Services
     .AddSingleton(TimeProvider.System)
     .AddSingleton(Options.Create(Section<SyncOptions>(builder.Configuration)))
     .AddSingleton(Options.Create(Section<GitOptions>(builder.Configuration)))
+    .AddSingleton(Options.Create(Section<RunQueueOptions>(builder.Configuration)))
     .AddSingleton<ISessionFiles, SessionFiles>()
     .AddSingleton<ISessionApi, SessionApi>()
+    .AddSingleton<IRunQueueFiles, RunQueueFiles>()
+    .AddSingleton<IRunQueueApi, RunQueueApi>()
+    .AddSingleton<RunQueueCarrier>()
+    .AddSingleton(Options.Create(Section<SessionCommandOptions>(builder.Configuration)))
+    .AddSingleton<ICommandApi, CommandApi>()
+    .AddSingleton<ICommandProgram, CommandProgram>()
+    .AddSingleton<CommandCarrier>()
+    .AddHostedService(serviceProvider => serviceProvider.GetRequiredService<CommandCarrier>())
+    .AddSingleton(serviceProvider => Reporter(serviceProvider, runResultOptions, OutputApi.RunResults))
+    .AddSingleton(serviceProvider => Reporter(serviceProvider, sessionStateOptions, OutputApi.SessionStates))
+    .AddSingleton(serviceProvider => Reporter(serviceProvider, investigationOptions, OutputApi.Investigations))
+    .AddHostedService<OutputService>()
     .AddSingleton<ICommitHistory, GitCommitHistory>()
     .AddSingleton<SessionSync>()
+    .AddSingleton<StatusReporter>()
     .AddSingleton<ActivityListener>()
     .AddHostedService(serviceProvider => serviceProvider.GetRequiredService<ActivityListener>())
+    .AddSingleton<RecordWatcher>()
+    .AddHostedService(serviceProvider => serviceProvider.GetRequiredService<RecordWatcher>())
+    .AddSingleton<IEnumerable<IProblemSource>>(serviceProvider => [.. serviceProvider.GetServices<OutputReporter>(), serviceProvider.GetRequiredService<RecordWatcher>()])
     .AddHostedService<SessionSyncService>()
+    .AddHostedService<RunQueuePipe>()
     .AddClientCredentialsTokenManagement()
     .AddClient(SessionApi.ClientName, client =>
     {
@@ -58,6 +79,12 @@ builder.Services
     .AddClientCredentialsTokenHandler(ClientCredentialsClientName.Parse(SessionApi.ClientName));
 
 await builder.Build().RunAsync();
+
+static OutputReporter Reporter(IServiceProvider serviceProvider, OutputOptions options, Uri route) => new(
+    new OutputCommand(options),
+    new OutputApi(serviceProvider.GetRequiredService<IHttpClientFactory>(), route),
+    serviceProvider.GetRequiredService<TimeProvider>(),
+    options);
 
 static T Section<T>(IConfiguration configuration)
     where T : class =>

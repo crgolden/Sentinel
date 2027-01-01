@@ -34,6 +34,18 @@ internal static class GitConstants
 
     internal const string Head = "HEAD";
 
+    internal const string Version = "--version";
+
+    internal const string VersionStart = "git version";
+
+    internal const string Variable = "var";
+
+    internal const string AuthorIdentity = "GIT_AUTHOR_IDENT";
+
+    internal const string AuthorName = "GIT_AUTHOR_NAME";
+
+    internal const string AuthorEmail = "GIT_AUTHOR_EMAIL";
+
     internal const string BlankLine = "\n\n";
 
     internal const string WindowsNewline = "\r\n";

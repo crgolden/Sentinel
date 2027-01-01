@@ -1,0 +1,11 @@
+{
+  "name": "sentinel-styles",
+  "private": true,
+  "scripts": {
+    "styles": "tailwindcss --input Styles/app.css --output wwwroot/app.css --minify"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "^4.3.5",
+    "tailwindcss": "^4.3.5"
+  }
+}

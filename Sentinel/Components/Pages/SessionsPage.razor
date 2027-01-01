@@ -1,30 +1,36 @@
 @page "/sessions"
-@inherits OperatorComponentBase
+@inherits LiveComponentBase
 @inject IOperatorSessionStore Store
 
 <PageTitle>Sessions</PageTitle>
 
-<h1 class="h3 mb-3" id="sessions-title">Agent sessions</h1>
+<header class="@Styles.Header">
+    <h1 id="sessions-title">Agent sessions (@Sessions.Count)</h1>
+    <p class="@Styles.Lede">Every session on every machine, the latest seen first. Open one to answer it, ask it something or take its commit messages.</p>
+</header>
+<StartSession />
 @if (IsLoaded && Sessions.Count == 0)
 {
-    <p class="text-muted" id="sessions-empty">No agent session has reported yet.</p>
+    <p class="@Styles.EmptyState" id="sessions-empty">No agent session has reported yet.</p>
 }
 @if (Sessions.Count > 0)
 {
-    <div class="table-responsive">
-        <table class="table table-hover align-middle" id="sessions-table">
+    <div class="@Styles.TableFrame">
+        <table id="sessions-table">
             <thead>
-                <tr><th>Goal</th><th>Machine</th><th>Open items</th><th>Open questions</th><th>Last seen</th></tr>
+                <tr><th>Goal</th><th>Activity</th><th>Machine</th><th>Open items</th><th>Questions</th><th>Permissions</th><th>Last seen</th></tr>
             </thead>
             <tbody>
                 @foreach (var session in Sessions)
                 {
                     <tr id="@DisplayMapper.ElementId(ElementIds.SessionRow, session.Id)">
                         <td><a href="@PageRoutes.Session(session.Id)" id="@DisplayMapper.ElementId(ElementIds.SessionLink, session.Id)">@(session.Goal ?? session.Id)</a></td>
+                        <td><ActivityBadge LastSeenAt="session.LastSeenAt" OverAt="session.OverAt" Id="@DisplayMapper.ElementId(ElementIds.SessionActivity, session.Id)" /></td>
                         <td>@session.MachineId</td>
                         <td>@session.OpenItems</td>
                         <td>@session.OpenQuestions</td>
-                        <td class="small text-muted">@DisplayMapper.Timestamp(session.LastSeenAt)</td>
+                        <td>@session.OpenPermissions</td>
+                        <td><Moment At="session.LastSeenAt" /></td>
                     </tr>
                 }
             </tbody>
@@ -35,5 +41,7 @@
 @code {
     private IReadOnlyList<SessionSummary> Sessions { get; set; } = [];
 
-    protected override async Task OnOperatorReadyAsync() => Sessions = await Store.ListAsync(CancellationToken.None);
+    protected override bool Shows(StoreChange change) => change.Area == StoreArea.Sessions;
+
+    protected override async Task LoadAsync() => Sessions = await Store.ListAsync(CancellationToken.None);
 }

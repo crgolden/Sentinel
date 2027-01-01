@@ -74,4 +74,30 @@
     <Using Include="System.String" Static="true" />
   </ItemGroup>
 
+  <PropertyGroup>
+    <StylesInput>Styles/app.css</StylesInput>
+    <StylesOutput>wwwroot/app.css</StylesOutput>
+    <StylesLock>package-lock.json</StylesLock>
+    <StylesInstalled>node_modules/.package-lock.json</StylesInstalled>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Content Remove="$(StylesOutput);package.json;$(StylesLock);node_modules/**" />
+    <StylesSource Include="$(StylesInput);Components/**/*.razor;Components/**/*.cs" />
+  </ItemGroup>
+
+  <Target Name="InstallStyleTools" Inputs="$(StylesLock)" Outputs="$(StylesInstalled)">
+    <Exec Command="npm ci" WorkingDirectory="$(MSBuildProjectDirectory)" />
+  </Target>
+
+  <Target Name="CompileStyles" DependsOnTargets="InstallStyleTools" BeforeTargets="AssignTargetPaths;ResolveProjectStaticWebAssets" Inputs="@(StylesSource);$(StylesInstalled)" Outputs="$(StylesOutput)">
+    <Exec Command="npm run styles" WorkingDirectory="$(MSBuildProjectDirectory)" />
+  </Target>
+
+  <Target Name="IncludeStyles" DependsOnTargets="CompileStyles" BeforeTargets="AssignTargetPaths;ResolveProjectStaticWebAssets">
+    <ItemGroup>
+      <Content Include="$(StylesOutput)" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
+
 </Project>

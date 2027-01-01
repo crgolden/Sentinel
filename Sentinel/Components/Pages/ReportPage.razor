@@ -1,0 +1,63 @@
+@page "/sessions/{SessionId}/reports/{ReportId}"
+@inherits LiveComponentBase
+@inject IBoardReader Reader
+
+<PageTitle>Report</PageTitle>
+
+@if (IsLoaded && Listed is null)
+{
+    <h1 id="report-missing">Unknown report</h1>
+}
+@if (Listed is { } listed)
+{
+    <header class="@Styles.Header">
+        <span class="@Styles.Label">@listed.Report.Kind</span>
+        <h1 id="report-title">@listed.Report.Title</h1>
+        <p class="@Styles.Lede">@listed.Report.Summary</p>
+        <div class="@Styles.Meta">
+            <span>Produced <Moment At="listed.Report.ProducedAt" /></span>
+            <a href="@PageRoutes.Session(listed.SessionId)" class="@Styles.Mono" id="report-session">@listed.SessionId</a>
+            <span>@listed.MachineId</span>
+        </div>
+    </header>
+    @if (listed.Report.Findings.Count > 0)
+    {
+        <section>
+            <h2>Findings (@listed.Report.Findings.Count)</h2>
+            <ul class="@Styles.Rows" id="report-findings">
+                @foreach (var finding in listed.Report.Findings)
+                {
+                    <li class="@Styles.RowEntry"><span class="@Styles.Mono">@finding.Key</span><p class="@Styles.Plain">@finding.Detail</p></li>
+                }
+            </ul>
+        </section>
+    }
+    @if (Content is { } content)
+    {
+        <iframe srcdoc="@content" sandbox="allow-scripts" title="@listed.Report.Title" class="@Styles.Frame" id="report-content"></iframe>
+    }
+    else
+    {
+        <p class="@Styles.EmptyState" id="report-no-content">This report has no page.</p>
+    }
+}
+
+@code {
+    [Parameter]
+    public string SessionId { get; set; } = nameof(SessionId);
+
+    [Parameter]
+    public string ReportId { get; set; } = nameof(ReportId);
+
+    private ListedReport? Listed { get; set; }
+
+    private string? Content { get; set; }
+
+    protected override bool Shows(StoreChange change) => change.Area == StoreArea.Reports && string.Equals(change.Id, SessionId, StringComparison.Ordinal);
+
+    protected override async Task LoadAsync()
+    {
+        Content = await Reader.ReportContentAsync(SessionId, ReportId, CancellationToken.None);
+        Listed = await Reader.FindReportAsync(SessionId, ReportId, CancellationToken.None);
+    }
+}

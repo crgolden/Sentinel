@@ -28,6 +28,30 @@ internal static class SessionUploads
         Options = [Generated.NewDisplayName(), Generated.NewDisplayName()],
     };
 
+    internal static SessionQuestion Shown(string sessionId, QuestionUpload question) => new(
+        sessionId,
+        question.Id,
+        question.Question,
+        question.Context,
+        question.Recommendation,
+        question.Options,
+        question.Authority,
+        question.AskedAt,
+        question.WithdrawnAt,
+        question.WithdrawnReason,
+        null,
+        null);
+
+    internal static SessionPermission Shown(string sessionId, PermissionUpload permission) => new(
+        sessionId,
+        permission.Id,
+        permission.Tool,
+        permission.Detail,
+        permission.RequestedAt,
+        permission.ClosedAt,
+        null,
+        null);
+
     internal static SessionItem Item(string? questionId = null) => new(
         Generated.NewLettersOnlyToken(),
         Generated.NewLettersOnlyToken(),

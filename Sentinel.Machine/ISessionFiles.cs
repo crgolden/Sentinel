@@ -14,6 +14,10 @@ public interface ISessionFiles
 
     Task RestoreRecordAsync(string sessionId, JsonElement content, CancellationToken cancellationToken);
 
+    IReadOnlyList<ReportFile> Reports();
+
+    Task<byte[]> ReadReportAsync(ReportFile report, CancellationToken cancellationToken);
+
     Task<OperatorFile> ReadOperatorAsync(string sessionId, CancellationToken cancellationToken);
 
     Task WriteOperatorAsync(string sessionId, OperatorFile content, CancellationToken cancellationToken);

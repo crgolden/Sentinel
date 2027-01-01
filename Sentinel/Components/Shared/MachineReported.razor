@@ -1,0 +1,11 @@
+<p class="@Styles.Muted" id="@DisplayMapper.ElementId(ElementIds.MachineReported, Machine.Id)">@Machine.Id last reported <Moment At="Machine.LastSeenAt" /></p>
+@if (Machine.Problems is { } problems)
+{
+    <p class="@Styles.Critical" id="@DisplayMapper.ElementId(ElementIds.MachineProblems, Machine.Id)">@problems</p>
+}
+
+@code {
+    [Parameter]
+    [EditorRequired]
+    public required MachineStatus Machine { get; set; }
+}

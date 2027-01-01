@@ -6,14 +6,17 @@
 
 <PageTitle>Approvals</PageTitle>
 
-<h1 class="h3 mb-3">Approvals</h1>
+<header class="@Styles.Header">
+    <h1>Approvals</h1>
+    <p class="@Styles.Lede">Actions an agent may take only after you allow them. Nothing runs until you decide.</p>
+</header>
 @if (Message is { } message)
 {
-    <div class="alert alert-info" id="approvals-message">@message</div>
+    <p class="@Styles.FloatingNotice" role="status" id="approvals-message">@message</p>
 }
 @if (IsLoaded && Pending.Count == 0)
 {
-    <p class="text-muted" id="approvals-empty">Nothing is waiting for your approval.</p>
+    <p class="@Styles.EmptyState" id="approvals-empty">Nothing is waiting for your approval.</p>
 }
 @foreach (var approval in Pending)
 {

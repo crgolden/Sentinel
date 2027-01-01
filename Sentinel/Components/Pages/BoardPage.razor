@@ -1,86 +1,65 @@
 @page "/board"
-@inherits OperatorComponentBase
-@inject IListenerDirectory Directory
-@inject IFeedReader Feeds
+@inherits LiveComponentBase
+@inject IBoardReader Reader
 
-<PageTitle>Coordination board</PageTitle>
+<PageTitle>Board</PageTitle>
 
-<h1 class="h3 mb-3">Coordination board</h1>
-@if (IsLoaded && Board is null)
-{
-    <p class="text-muted" id="board-none">The caretaker has not published the coordination board.</p>
-}
-@if (Board is { } board)
-{
-    <p class="small text-muted" id="board-generated">Relayed @DisplayMapper.Timestamp(board.GeneratedAt)</p>
-    <h2 class="h5 mt-4">Sessions</h2>
-    <div class="table-responsive">
-        <table class="table table-sm table-striped" id="board-sessions">
-            <thead><tr><th>Session</th><th>Machine</th><th>Goal</th><th>Last seen</th></tr></thead>
-            <tbody>
-                @foreach (var row in board.Sessions)
-                {
-                    <tr><td class="font-monospace">@row.SessionId</td><td>@row.Machine</td><td>@row.Goal</td><td>@DisplayMapper.Timestamp(row.LastSeen)</td></tr>
-                }
-            </tbody>
-        </table>
-    </div>
-    <h2 class="h5 mt-4">Inventory</h2>
-    <div class="table-responsive">
-        <table class="table table-sm table-striped" id="board-inventory">
-            <thead><tr><th>Machine</th><th>Session</th><th>State</th><th>Goal</th><th>At</th></tr></thead>
-            <tbody>
-                @foreach (var (row, index) in board.Inventory.Select((row, index) => (row, index)))
-                {
-                    <tr id="@DisplayMapper.ElementId(ElementIds.BoardInventoryRow, index)"><td>@row.Machine</td><td class="font-monospace">@row.SessionId</td><td>@row.State</td><td>@row.Goal</td><td>@DisplayMapper.Timestamp(row.At)</td></tr>
-                }
-            </tbody>
-        </table>
-    </div>
-    <h2 class="h5 mt-4">Claims</h2>
-    <div class="table-responsive">
-        <table class="table table-sm table-striped" id="board-claims">
-            <thead><tr><th>Session</th><th>Repo</th><th>Files</th><th>Claimed</th><th>Released</th></tr></thead>
-            <tbody>
-                @foreach (var (row, index) in board.Claims.Select((row, index) => (row, index)))
-                {
-                    <tr id="@DisplayMapper.ElementId(ElementIds.BoardClaimRow, index)"><td class="font-monospace">@row.SessionId</td><td>@row.Repo</td><td>@Join(", ", row.Files)</td><td>@DisplayMapper.Timestamp(row.ClaimedAt)</td><td>@DisplayMapper.Timestamp(row.ReleasedAt)</td></tr>
-                }
-            </tbody>
-        </table>
-    </div>
-    <h2 class="h5 mt-4">Gates</h2>
-    <div class="table-responsive">
-        <table class="table table-sm table-striped" id="board-gates">
-            <thead><tr><th>Session</th><th>Machine</th><th>Repo</th><th>State</th><th>Verdict</th><th>At</th></tr></thead>
-            <tbody>
-                @foreach (var (row, index) in board.Gates.Select((row, index) => (row, index)))
-                {
-                    <tr id="@DisplayMapper.ElementId(ElementIds.BoardGateRow, index)"><td class="font-monospace">@row.SessionId</td><td>@row.Machine</td><td>@row.Repo</td><td>@row.State</td><td>@row.Verdict</td><td>@DisplayMapper.Timestamp(row.At)</td></tr>
-                }
-            </tbody>
-        </table>
-    </div>
-    <h2 class="h5 mt-4">Handoffs</h2>
-    <div class="table-responsive">
-        <table class="table table-sm table-striped" id="board-handoffs">
-            <thead><tr><th>Id</th><th>From</th><th>To</th><th>Kind</th><th>Status</th><th>Summary</th><th>At</th></tr></thead>
-            <tbody>
-                @foreach (var row in board.Handoffs)
-                {
-                    <tr><td class="font-monospace">@row.Id</td><td>@row.From</td><td>@row.To</td><td>@row.Kind</td><td>@row.Status</td><td>@row.Summary</td><td>@DisplayMapper.Timestamp(row.At)</td></tr>
-                }
-            </tbody>
-        </table>
-    </div>
-}
+<header class="@Styles.Header">
+    <h1>Board</h1>
+    <p class="@Styles.Lede">What the agent sessions on every machine are changing and have handed to each other.</p>
+</header>
+<section>
+    <h2 id="board-claims-title">Files being changed (@Claims.Count)</h2>
+    <p class="@Styles.Lede">A session claims files before it changes them, so that no other session edits them meanwhile. A quiet session may have stopped without releasing its claim.</p>
+    @if (IsLoaded && Claims.Count == 0)
+    {
+        <p class="@Styles.EmptyState" id="claims-empty">No session has claimed a file.</p>
+    }
+    @if (Claims.Count > 0)
+    {
+        <div class="@Styles.TableFrame">
+            <table id="board-claims">
+                <thead><tr><th>Repository</th><th>Files</th><th>Session</th><th>Activity</th><th>Machine</th><th>Since</th></tr></thead>
+                <tbody>
+                    @foreach (var (held, index) in Claims.Select((held, index) => (held, index)))
+                    {
+                        <tr id="@DisplayMapper.ElementId(ElementIds.BoardClaimRow, index)">
+                            <td>@held.Claim.Repository</td>
+                            <td class="@Styles.Mono">@Join(", ", held.Claim.Paths)</td>
+                            <td><a href="@PageRoutes.Session(held.SessionId)" class="@Styles.Mono" id="@DisplayMapper.ElementId(ElementIds.BoardClaimSession, index)">@held.SessionId</a></td>
+                            <td><ActivityBadge LastSeenAt="held.SessionLastSeenAt" OverAt="null" Id="@DisplayMapper.ElementId(ElementIds.BoardClaimActivity, index)" /></td>
+                            <td>@held.MachineId</td>
+                            <td><Moment At="held.Claim.ClaimedAt" /></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>
+<section>
+    <h2 id="board-handoffs-title">Hand-offs (@Handoffs.Count)</h2>
+    <p class="@Styles.Lede">Work one session has passed to another, with what came of it.</p>
+    @if (IsLoaded && Handoffs.Count == 0)
+    {
+        <p class="@Styles.EmptyState" id="handoffs-empty">No session has handed work to another.</p>
+    }
+    @foreach (var (handoff, index) in Handoffs.Select((handoff, index) => (handoff, index)))
+    {
+        <HandoffCard Handoff="handoff" Index="index" />
+    }
+</section>
 
 @code {
-    private BoardSnapshot? Board { get; set; }
+    private IReadOnlyList<HeldClaim> Claims { get; set; } = [];
 
-    protected override async Task OnOperatorReadyAsync()
+    private IReadOnlyList<SessionHandoff> Handoffs { get; set; } = [];
+
+    protected override bool Shows(StoreChange change) => change.Area == StoreArea.Sessions;
+
+    protected override async Task LoadAsync()
     {
-        var caretaker = Directory.Listeners.FirstOrDefault(listener => listener.Definition.Kind == ListenerKind.Caretaker);
-        Board = caretaker is null ? null : await Feeds.GetBoardAsync(caretaker.Id);
+        Claims = await Reader.ClaimsAsync(CancellationToken.None);
+        Handoffs = await Reader.HandoffsAsync(CancellationToken.None);
     }
 }

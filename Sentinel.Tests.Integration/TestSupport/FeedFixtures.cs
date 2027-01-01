@@ -21,16 +21,8 @@ internal static class FeedFixtures
             GeneratedAt = Generated.NewUtcTimestamp(),
             Items = [new ArtifactItem(Generated.NewLettersOnlyToken(), Generated.NewDisplayName(), ArtifactKind.AuditReport, Generated.NewUtcTimestamp(), Generated.NewMessageText(), null, Generated.NewMessageText())],
         };
-        var sessionId = Guid.NewGuid().ToString();
-        var board = new BoardSnapshot
-        {
-            GeneratedAt = Generated.NewUtcTimestamp(),
-            Sessions = [new SessionRow(sessionId, Generated.NewHostLabel(), Generated.NewMessageText(), null, Generated.NewUtcTimestamp())],
-            Audits = [new AuditRow(Generated.NewLettersOnlyToken(), Generated.NewUtcTimestamp(), Generated.NewMessageText(), null, Generated.NewUtcTimestamp())],
-        };
         return new FeedPayloads(
             JsonSerializer.Serialize(status, options),
-            JsonSerializer.Serialize(artifacts, options),
-            JsonSerializer.Serialize(board, options));
+            JsonSerializer.Serialize(artifacts, options));
     }
 }

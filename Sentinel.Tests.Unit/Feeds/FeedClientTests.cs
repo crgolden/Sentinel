@@ -16,7 +16,6 @@ public sealed class FeedClientTests
     [Theory]
     [InlineData(FeedKind.Status, FeedContract.StatusPath)]
     [InlineData(FeedKind.Artifacts, FeedContract.ArtifactsPath)]
-    [InlineData(FeedKind.Board, FeedContract.BoardPath)]
     public void FeedUri_BaseWithTrailingSlash_AppendsTheFeedPath(FeedKind kind, string path)
     {
         // Arrange

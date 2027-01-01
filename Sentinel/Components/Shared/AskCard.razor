@@ -1,0 +1,39 @@
+@if (Ask is { } ask)
+{
+    <article class="@(ask.Reply is null ? Styles.CardWaiting : Styles.CardSettled)" id="@DisplayMapper.ElementId(ElementIds.SessionAskRow, ask.Id)">
+        <p class="@Styles.CardTitle">@ask.Question</p>
+        <div class="@Styles.Meta">
+            <span>@DisplayMapper.Label(ask.Source) <Moment At="ask.AskedAt" /></span>
+            <span class="@Styles.Mono">@ask.Id</span>
+            @if (ask.RepliedAt is { } repliedAt)
+            {
+                <span>Replied <Moment At="repliedAt" /></span>
+            }
+        </div>
+        @if (ask.Reply is { } reply)
+        {
+            <div class="@Styles.Block">
+                <span class="@Styles.Label">The session's reply</span>
+                <p class="@Styles.Text">@reply</p>
+            </div>
+            @if (ask.ReadAt is null)
+            {
+                <div class="@Styles.Row"><button type="button" id="@DisplayMapper.ElementId(ElementIds.SessionAskRead, ask.Id)" @onclick="() => OnRead.InvokeAsync(ask.Id)">Mark read</button></div>
+            }
+        }
+        else
+        {
+            <p class="@Styles.Status">Waiting for the session's reply.</p>
+        }
+    </article>
+}
+
+@code {
+    [Parameter]
+    [EditorRequired]
+    public SessionAsk? Ask { get; set; }
+
+    [Parameter]
+    [EditorRequired]
+    public EventCallback<Guid> OnRead { get; set; }
+}

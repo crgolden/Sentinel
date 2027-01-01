@@ -150,6 +150,7 @@ jobs:
           --does-not-return-attribute DoesNotReturnAttribute
           --include "[Sentinel]*"
           --include "[Sentinel.Machine]*"
+          --include "[Sentinel.Listeners.Caretaker]*"
 
       - name: Run integration tests with coverage
         if: github.event_name != 'pull_request'

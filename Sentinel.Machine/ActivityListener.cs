@@ -10,21 +10,25 @@ public sealed class ActivityListener(ISessionApi api, TimeProvider timeProvider,
 
     private readonly Channel<bool> _arrivals = Channel.CreateBounded<bool>(new BoundedChannelOptions(1) { FullMode = BoundedChannelFullMode.DropWrite });
 
+    private readonly Channel<bool> _wakes = Channel.CreateBounded<bool>(new BoundedChannelOptions(1) { FullMode = BoundedChannelFullMode.DropWrite });
+
     private volatile bool _listening;
 
     internal bool Listening => _listening;
 
     internal string? Failure { get; private set; }
 
-    internal bool TakeArrival() => _arrivals.Reader.TryRead(out _);
-
-    internal async Task WaitAsync(CancellationToken cancellationToken)
+    public async Task WaitAsync(CancellationToken cancellationToken)
     {
         using var interval = new CancellationTokenSource(TimeSpan.FromSeconds(options.Value.IntervalSeconds), timeProvider);
         using var either = CancellationTokenSource.CreateLinkedTokenSource(interval.Token, cancellationToken);
-        Task arrival = _arrivals.Reader.WaitToReadAsync(either.Token).AsTask();
-        await arrival.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        Task wake = _wakes.Reader.ReadAsync(either.Token).AsTask();
+        await wake.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
     }
+
+    internal bool TakeArrival() => _arrivals.Reader.TryRead(out _);
+
+    internal void Wake() => _wakes.Writer.TryWrite(true);
 
     internal async Task ListenAsync(CancellationToken cancellationToken)
     {
@@ -40,6 +44,7 @@ public sealed class ActivityListener(ISessionApi api, TimeProvider timeProvider,
                 if (string.Equals(type, Changed, StringComparison.Ordinal))
                 {
                     _arrivals.Writer.TryWrite(true);
+                    Wake();
                 }
             }
         }

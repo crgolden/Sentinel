@@ -1,0 +1,73 @@
+@page "/run-queue"
+@inherits LiveComponentBase
+@inject IOperatorRunQueueStore Store
+
+<PageTitle>Run queue</PageTitle>
+
+<header class="@Styles.Header">
+    <h1 id="run-queue-title">Run queue</h1>
+    <p class="@Styles.Lede">Each machine does one run at a time. A move takes effect at the next turn and never interrupts a run.</p>
+</header>
+@if (IsLoaded && Queues.Count == 0)
+{
+    <p class="@Styles.EmptyState" id="run-queue-empty">Nothing is running or waiting on any machine.</p>
+}
+@foreach (var queue in Queues)
+{
+    <section class="@Styles.Panel" id="@DisplayMapper.ElementId(ElementIds.RunQueueMachine, queue.MachineId)">
+        <h2>@queue.MachineId (@queue.Waiting.Count waiting)</h2>
+        <p class="@Styles.Plain" id="@DisplayMapper.ElementId(ElementIds.ActiveRun, queue.MachineId)">
+            @if (queue.Active is { } active)
+            {
+                <text>Running @active.Repository since <Moment At="active.StartedAt" /></text>
+            }
+            else
+            {
+                <text>Nothing is running.</text>
+            }
+        </p>
+        @if (queue.Waiting.Count > 0)
+        {
+            <ol class="@Styles.Rows">
+                @foreach (var (index, run) in queue.Waiting.Index())
+                {
+                    <li class="@Styles.NumberedEntry" id="@DisplayMapper.ElementId(ElementIds.QueuedRun, run.SessionId)">
+                        <span class="@Styles.EntryNumber">@(index + 1)</span>
+                        <div class="@Styles.CardHead">
+                            <div class="@Styles.Block">
+                                <a href="@PageRoutes.Session(run.SessionId)" id="@DisplayMapper.ElementId(ElementIds.QueuedRunSession, run.SessionId)">@run.Repository</a>
+                                <p class="@Styles.Muted">Waiting since <Moment At="run.JoinedAt" /></p>
+                            </div>
+                            <div class="@Styles.Row">
+                                <button type="button" class="@Styles.Primary" id="@DisplayMapper.ElementId(ElementIds.QueueFront, run.SessionId)" @onclick="() => MoveAsync(queue, run, QueueMove.Front)">Move to front</button>
+                                <button type="button" id="@DisplayMapper.ElementId(ElementIds.QueueUp, run.SessionId)" @onclick="() => MoveAsync(queue, run, QueueMove.Up)">Up</button>
+                                <button type="button" id="@DisplayMapper.ElementId(ElementIds.QueueDown, run.SessionId)" @onclick="() => MoveAsync(queue, run, QueueMove.Down)">Down</button>
+                                <button type="button" class="@Styles.Dangerous" id="@DisplayMapper.ElementId(ElementIds.QueueRemove, run.SessionId)" @onclick="() => RemoveAsync(queue, run)">Remove</button>
+                            </div>
+                        </div>
+                    </li>
+                }
+            </ol>
+        }
+    </section>
+}
+
+@code {
+    private IReadOnlyList<RunQueue> Queues { get; set; } = [];
+
+    protected override bool Shows(StoreChange change) => change.Area == StoreArea.RunQueue;
+
+    protected override async Task LoadAsync() => Queues = await Store.ListAsync(CancellationToken.None);
+
+    private async Task MoveAsync(RunQueue queue, QueuedRun run, QueueMove move)
+    {
+        await Store.MoveAsync(queue.MachineId, run.SessionId, move, CancellationToken.None);
+        await LoadAsync();
+    }
+
+    private async Task RemoveAsync(RunQueue queue, QueuedRun run)
+    {
+        await Store.RemoveAsync(queue.MachineId, run.SessionId, CancellationToken.None);
+        await LoadAsync();
+    }
+}

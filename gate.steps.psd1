@@ -50,9 +50,9 @@
                 '--targetargs', 'test --project Sentinel.Tests.Unit --no-build --configuration Release -- --filter-trait Category=Unit --report-xunit-trx --report-xunit-trx-filename unit-tests.trx --results-directory=Sentinel.Tests.Unit/bin/Release/net11.0/TestResults',
                 '--format', 'opencover', '--output', 'coverage.opencover.xml', '--skipautoprops',
                 '--exclude-by-attribute', 'GeneratedCodeAttribute', '--exclude-by-file', '**/obj/**', '--exclude-by-file', '**/Program.cs',
-                '--does-not-return-attribute', 'DoesNotReturnAttribute', '--include', '[Sentinel]*', '--include', '[Sentinel.Machine]*'
+                '--does-not-return-attribute', 'DoesNotReturnAttribute', '--include', '[Sentinel]*', '--include', '[Sentinel.Machine]*', '--include', '[Sentinel.Listeners.Caretaker]*'
             )
-            Check  = @{ Trx = 'Sentinel.Tests.Unit\bin\Release\net11.0\TestResults\unit-tests.trx'; Floor = 268 }
+            Check  = @{ Trx = 'Sentinel.Tests.Unit\bin\Release\net11.0\TestResults\unit-tests.trx'; Floor = 508 }
         }
         @{
             Name        = 'Run integration tests with coverage'
@@ -65,7 +65,7 @@
                 'dotnet test --project Sentinel.Tests.Integration --no-build --configuration Release -- --filter-trait Category=Integration --report-xunit-trx --report-xunit-trx-filename integration-tests.trx --results-directory=Sentinel.Tests.Integration/bin/Release/net11.0/TestResults',
                 '-f', 'xml', '-o', 'coverage-integration.xml', '-s', 'coverage.settings.xml'
             )
-            Check       = @{ Trx = 'Sentinel.Tests.Integration\bin\Release\net11.0\TestResults\integration-tests.trx'; Floor = 49 }
+            Check       = @{ Trx = 'Sentinel.Tests.Integration\bin\Release\net11.0\TestResults\integration-tests.trx'; Floor = 145 }
         }
         @{ Name = 'dotnet publish'; Delivery = $true }
         @{

@@ -13,4 +13,13 @@ public sealed record CommitMessage(
     bool Ready,
     JsonElement Detail,
     DateTimeOffset WrittenAt,
-    DateTimeOffset? LandedAt);
+    DateTimeOffset? LandedAt)
+{
+    [JsonIgnore]
+    public DateTimeOffset? MarkedAt { get; init; }
+
+    [JsonIgnore]
+    public bool IsCommitted => LandedAt is not null || MarkedAt is not null;
+
+    public bool IsReady(CommitFacts facts) => Ready && !facts.IsGateRunning;
+}

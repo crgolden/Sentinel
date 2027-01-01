@@ -5,15 +5,20 @@
 
 <PageTitle>Artifacts</PageTitle>
 
-<h1 class="h3 mb-3">Artifacts</h1>
+<header class="@Styles.Header">
+    <h1>Artifacts</h1>
+    <p class="@Styles.Lede">What each listener has published, newest first.</p>
+</header>
 @foreach (var group in Groups)
 {
-    <h2 class="h5 mt-4">@group.DisplayName</h2>
-    <ArtifactList Items="group.Items" Id="@DisplayMapper.ElementId(ElementIds.ListenerArtifacts, group.ListenerId)" />
+    <section>
+        <h2>@group.DisplayName (@group.Items.Count)</h2>
+        <ArtifactList Items="group.Items" Id="@DisplayMapper.ElementId(ElementIds.ListenerArtifacts, group.ListenerId)" />
+    </section>
 }
 @if (IsLoaded && Groups.Count == 0)
 {
-    <p class="text-muted" id="artifacts-none">No listener has published artifacts.</p>
+    <p class="@Styles.EmptyState" id="artifacts-none">No listener has published artifacts.</p>
 }
 
 @code {

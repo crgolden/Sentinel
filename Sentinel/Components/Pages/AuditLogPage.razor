@@ -4,22 +4,25 @@
 
 <PageTitle>Audit log</PageTitle>
 
-<h1 class="h3 mb-3">Audit log</h1>
+<header class="@Styles.Header">
+    <h1>Audit log</h1>
+    <p class="@Styles.Lede">The latest 200 operator actions, newest first.</p>
+</header>
 @if (IsLoaded && Entries.Count == 0)
 {
-    <p class="text-muted" id="audit-log-empty">No operator actions have been recorded.</p>
+    <p class="@Styles.EmptyState" id="audit-log-empty">No operator actions have been recorded.</p>
 }
 @if (Entries.Count > 0)
 {
-    <div class="table-responsive">
-        <table class="table table-sm table-striped" id="audit-log">
+    <div class="@Styles.TableFrame">
+        <table id="audit-log">
             <thead><tr><th>At</th><th>Operator</th><th>Action</th><th>Target</th><th>Detail</th></tr></thead>
             <tbody>
                 @foreach (var (entry, index) in Entries.Select((entry, index) => (entry, index)))
                 {
                     <tr id="@DisplayMapper.ElementId(ElementIds.AuditLogRow, index)">
-                        <td>@DisplayMapper.Timestamp(entry.At)</td>
-                        <td class="font-monospace">@entry.OperatorId.ToString("N")</td>
+                        <td><Moment At="entry.At" /></td>
+                        <td class="@Styles.Mono">@entry.OperatorId.ToString("N")</td>
                         <td>@entry.Action</td>
                         <td>@entry.TargetId</td>
                         <td>@entry.Detail</td>

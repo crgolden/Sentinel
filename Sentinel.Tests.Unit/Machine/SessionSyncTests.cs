@@ -160,6 +160,22 @@ public sealed class SessionSyncTests
     }
 
     [Fact]
+    public async Task RunOnce_NewDecision_ReachesTheOperatorFile()
+    {
+        // Arrange
+        Hold(State().WithSent(_sessionId, _digest), _sessionId);
+        var decided = Row(_sessionId);
+        var written = CaptureOperatorFile(OperatorFile.NothingYet);
+        _api.Setup(api => api.ChangesAsync(_revision, TestContext.Current.CancellationToken)).ReturnsAsync(new OperatorChanges(_revision + 1, [], []) { Decided = [decided] });
+
+        // Act
+        await _sync.RunOnceAsync(true, TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Equal([decided], Assert.Single(written).Decided);
+    }
+
+    [Fact]
     public async Task RunOnce_ChangeForASessionNotHere_WritesNoFile()
     {
         // Arrange
@@ -241,11 +257,13 @@ public sealed class SessionSyncTests
         var stored = Stored(Row(_sessionId));
         Request();
         HoldOnServer(stored);
+        _api.Setup(api => api.MoveHereAsync(_sessionId, TestContext.Current.CancellationToken)).Returns(Task.CompletedTask);
 
         // Act
         await _sync.RunOnceAsync(false, TestContext.Current.CancellationToken);
 
         // Assert
+        _api.Verify(api => api.MoveHereAsync(_sessionId, TestContext.Current.CancellationToken), Times.Once);
         _files.Verify(files => files.RestoreRecordAsync(_sessionId, stored.Record, TestContext.Current.CancellationToken), Times.Once);
         _files.Verify(files => files.CloseRestoreRequest(_sessionId), Times.Once);
     }
@@ -303,6 +321,40 @@ public sealed class SessionSyncTests
     }
 
     [Fact]
+    public async Task RunOnce_CommitMarkedByTheOperatorAndOnOrigin_IsStillLanded()
+    {
+        // Arrange
+        var commit = Commit();
+        HoldCommit(OperatorFile.NothingYet.With([new MarkedRow(_sessionId, commit.Id, commit.WrittenAt, Generated.NewUtcTimestamp())]), commit);
+        _history.Setup(history => history.OnOriginAsync(_checkout, commit.Message, commit.WrittenAt, TestContext.Current.CancellationToken)).ReturnsAsync(true);
+        _api.Setup(api => api.LandAsync(_sessionId, commit.Id, TestContext.Current.CancellationToken)).Returns(Task.CompletedTask);
+        _api.Setup(api => api.ChangesAsync(_revision, TestContext.Current.CancellationToken)).ReturnsAsync(new OperatorChanges(_revision, [], []));
+
+        // Act
+        await _sync.RunOnceAsync(false, TestContext.Current.CancellationToken);
+
+        // Assert
+        _api.Verify(api => api.LandAsync(_sessionId, commit.Id, TestContext.Current.CancellationToken), Times.Once);
+    }
+
+    [Fact]
+    public async Task RunOnce_OperatorTookAMarkBack_ReplacesTheRowHeld()
+    {
+        // Arrange
+        var marked = new MarkedRow(_sessionId, Generated.NewLettersOnlyToken(), Generated.NewUtcTimestamp(), Generated.NewUtcTimestamp());
+        var takenBack = marked with { MarkedAt = null };
+        Hold(State().WithSent(_sessionId, _digest), _sessionId);
+        var written = CaptureOperatorFile(OperatorFile.NothingYet.With([marked]));
+        _api.Setup(api => api.ChangesAsync(_revision, TestContext.Current.CancellationToken)).ReturnsAsync(new OperatorChanges(_revision + 1, [], []) { Marked = [takenBack] });
+
+        // Act
+        await _sync.RunOnceAsync(true, TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Equal(takenBack, Assert.Single(Assert.Single(written).Marked));
+    }
+
+    [Fact]
     public async Task RunOnce_ReadyCommitNotOnOrigin_MarksNothing()
     {
         // Arrange
@@ -330,6 +382,73 @@ public sealed class SessionSyncTests
         _history.VerifyNoOtherCalls();
     }
 
+    [Fact]
+    public async Task RunOnce_HandoffBetweenTwoSessionsHere_ReachesBoth()
+    {
+        // Arrange
+        var receiver = Generated.NewLettersOnlyToken();
+        Hold(State().WithSent(_sessionId, _digest).WithSent(receiver, _digest), _sessionId, receiver);
+        var handoff = new HandoffRow(_sessionId, Generated.NewLettersOnlyToken(), receiver);
+        List<string> told = [];
+        _api.Setup(api => api.ChangesAsync(_revision, TestContext.Current.CancellationToken)).ReturnsAsync(new OperatorChanges(_revision + 1, [], []) { Handoffs = [handoff] });
+        _files.Setup(files => files.ReadOperatorAsync(It.IsAny<string>(), TestContext.Current.CancellationToken)).ReturnsAsync(OperatorFile.NothingYet);
+        _files.Setup(files => files.WriteOperatorAsync(Capture.In(told), It.Is<OperatorFile>(file => file.Handoffs.Contains(handoff)), TestContext.Current.CancellationToken)).Returns(Task.CompletedTask);
+
+        // Act
+        await _sync.RunOnceAsync(true, TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Equivalent(new[] { _sessionId, receiver }, told, strict: true);
+    }
+
+    [Fact]
+    public async Task RunOnce_ReportOfASentSession_IsSentOncePerVersion()
+    {
+        // Arrange
+        var sent = new ReportFile(_sessionId, Generated.NewLettersOnlyToken(), Generated.NewText());
+        var changed = sent with { Id = Generated.NewLettersOnlyToken() };
+        Hold(State().WithSent(_sessionId, _digest).With(sent, new SentReport(sent.Version, null)), _sessionId);
+        HoldReports(sent, changed);
+        _api.Setup(api => api.SendReportAsync(changed, _content, TestContext.Current.CancellationToken)).ReturnsAsync(new SentReport(changed.Version, null));
+
+        // Act
+        var state = await _sync.RunOnceAsync(false, TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.True(state.Knows(changed));
+        _api.Verify(api => api.SendReportAsync(sent, It.IsAny<byte[]>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task RunOnce_ReportTheServerDoesNotKnowYet_IsOwedStill()
+    {
+        // Arrange
+        var report = new ReportFile(_sessionId, Generated.NewLettersOnlyToken(), Generated.NewText());
+        Hold(State().WithSent(_sessionId, _digest), _sessionId);
+        HoldReports(report);
+        _api.Setup(api => api.SendReportAsync(report, _content, TestContext.Current.CancellationToken)).ReturnsAsync((SentReport?)null);
+
+        // Act
+        var state = await _sync.RunOnceAsync(false, TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.False(state.Knows(report));
+    }
+
+    [Fact]
+    public async Task RunOnce_ReportOfARefusedSession_IsNotSent()
+    {
+        // Arrange
+        Hold(State().WithRefused(_sessionId, new RefusedUpload(_digest, Generated.NewMessageText())), _sessionId);
+        HoldReports(new ReportFile(_sessionId, Generated.NewLettersOnlyToken(), Generated.NewText()));
+
+        // Act
+        await _sync.RunOnceAsync(false, TestContext.Current.CancellationToken);
+
+        // Assert
+        _api.VerifyNoOtherCalls();
+    }
+
     private static OperatorRow Row(string sessionId) => new(sessionId, Generated.NewLettersOnlyToken())
     {
         Fields = new Dictionary<string, JsonElement>(StringComparer.Ordinal) { [Generated.NewJsonPropertyName()] = JsonSerializer.SerializeToElement(Generated.NewMessageText()) },
@@ -343,9 +462,16 @@ public sealed class SessionSyncTests
     {
         _files.Setup(files => files.SessionIds()).Returns(sessionIds);
         _files.Setup(files => files.RestoreRequests()).Returns([]);
+        _files.Setup(files => files.Reports()).Returns([]);
         _files.Setup(files => files.ReadStateAsync(TestContext.Current.CancellationToken)).ReturnsAsync(state);
         _files.Setup(files => files.ReadRecordAsync(It.IsIn(sessionIds), TestContext.Current.CancellationToken)).ReturnsAsync(_content);
         _files.Setup(files => files.WriteStateAsync(It.IsAny<SyncState>(), TestContext.Current.CancellationToken)).Returns(Task.CompletedTask);
+    }
+
+    private void HoldReports(params ReportFile[] reports)
+    {
+        _files.Setup(files => files.Reports()).Returns(reports);
+        _files.Setup(files => files.ReadReportAsync(It.IsAny<ReportFile>(), TestContext.Current.CancellationToken)).ReturnsAsync(_content);
     }
 
     private void Request()

@@ -1,0 +1,62 @@
+<article class="@Styles.Panel" id="@DisplayMapper.ElementId(ElementIds.RunResultCard, Index)">
+    <div class="@Styles.CardHead">
+        <a class="@Styles.CardTitle" href="@PageRoutes.RepositoryRuns(Result.Repository)" id="@DisplayMapper.ElementId(ElementIds.RunResultRepository, Index)">@Result.Repository</a>
+        <span class="@Styles.Badge @DisplayMapper.BadgeClass(Result)" id="@DisplayMapper.ElementId(ElementIds.RunResultBadge, Index)">@DisplayMapper.Label(Result)</span>
+    </div>
+    <div class="@Styles.Meta">
+        <span>@Result.Verdict</span>
+        <span>Started <Moment At="Result.StartedAt" /></span>
+        @if (Result.CompletedAt is { } completedAt)
+        {
+            <span>Completed <Moment At="completedAt" /></span>
+        }
+        <span class="@Styles.Mono">@Result.Checkout</span>
+        <span>@Run.MachineId</span>
+        @if (Result.SessionId is { } sessionId)
+        {
+            <a href="@PageRoutes.Session(sessionId)" id="@DisplayMapper.ElementId(ElementIds.RunResultSession, Index)">Its session</a>
+        }
+    </div>
+    @if (Result.OutdatedBy.Count > 0)
+    {
+        <details class="@Styles.Fold">
+            <summary>Changed since (@Result.OutdatedBy.Count)</summary>
+            <ul class="@Styles.Bullets">
+                @foreach (var change in Result.OutdatedBy)
+                {
+                    <li class="@Styles.Mono">@change</li>
+                }
+            </ul>
+        </details>
+    }
+    @if (Result.Steps.Count > 0)
+    {
+        <details class="@Styles.Fold">
+            <summary>Steps (@Result.Steps.Count)</summary>
+            <ul class="@Styles.Rows">
+                @foreach (var step in Result.Steps)
+                {
+                    <li class="@Styles.RowEntry">
+                        <div class="@Styles.Row">
+                            <span class="@Styles.Badge @DisplayMapper.BadgeClass(step.Verdict)">@step.Verdict</span>
+                            <span>@step.Name</span>
+                        </div>
+                        <p class="@Styles.Muted">@step.Detail</p>
+                    </li>
+                }
+            </ul>
+        </details>
+    }
+</article>
+
+@code {
+    [Parameter]
+    [EditorRequired]
+    public required ReportedRun Run { get; set; }
+
+    [Parameter]
+    [EditorRequired]
+    public int Index { get; set; }
+
+    private RunResult Result => Run.Result;
+}

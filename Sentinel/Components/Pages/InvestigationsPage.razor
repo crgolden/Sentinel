@@ -1,0 +1,41 @@
+@page "/investigations"
+@inherits LiveComponentBase
+@inject IOperatorInvestigationStore Store
+
+<PageTitle>Investigations</PageTitle>
+
+<header class="@Styles.Header">
+    <h1 id="investigations-title">Investigations (@Investigations.Count)</h1>
+    <p class="@Styles.Lede">The problems agents are looking into, and the fixes they have drafted. Unfinished ones come first.</p>
+</header>
+@if (IsLoaded && Investigations.Count == 0)
+{
+    <p class="@Styles.EmptyState" id="investigations-empty">No machine has reported an investigation.</p>
+}
+@if (Investigations.Count > 0)
+{
+    <ul class="@Styles.Rows">
+        @foreach (var (index, reported) in Investigations.Index())
+        {
+            <li class="@Styles.RowEntry">
+                <div class="@Styles.Row">
+                    <span class="@Styles.Badge @DisplayMapper.BadgeClass(reported.Investigation.Status)" id="@DisplayMapper.ElementId(ElementIds.InvestigationBadge, index)">@DisplayMapper.Label(reported.Investigation.Status)</span>
+                    @if (reported.Investigation.Draft is { } draft)
+                    {
+                        <span class="@Styles.Badge @DisplayMapper.BadgeClass(draft.Status)">@draft.Repository: @DisplayMapper.Label(draft.Status)</span>
+                    }
+                </div>
+                <a class="@Styles.Strong" href="@PageRoutes.Investigation(reported.MachineId, reported.Investigation.Id)" id="@DisplayMapper.ElementId(ElementIds.InvestigationRow, index)">@reported.Investigation.Summary</a>
+                <p class="@Styles.Muted">@reported.Investigation.Application changed <Moment At="reported.Investigation.ChangedAt" /></p>
+            </li>
+        }
+    </ul>
+}
+
+@code {
+    private IReadOnlyList<ReportedInvestigation> Investigations { get; set; } = [];
+
+    protected override bool Shows(StoreChange change) => change.Area == StoreArea.Investigations;
+
+    protected override async Task LoadAsync() => Investigations = await Store.ListAsync(CancellationToken.None);
+}

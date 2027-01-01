@@ -81,16 +81,31 @@ public sealed class SessionPageTests : IDisposable
         var question = SessionFixtures.Question();
         var session = Known(SessionFixtures.Detail(question));
         var option = question.Options.Single();
-        _harness.Sessions.Setup(store => store.AnswerAsync(_harness.OperatorId, session.Summary.Id, question.Id, option, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        _harness.Sessions.Setup(store => store.AnswerAsync(_harness.OperatorId, question, option, It.IsAny<CancellationToken>())).ReturnsAsync(true);
         var cut = Render(session.Summary.Id);
 
         // Act
         cut.Find($"#{DisplayMapper.ElementId(DisplayMapper.ElementId(ElementIds.QuestionOption, question.Id), 0)}").Click();
-        cut.Find($"#{DisplayMapper.ElementId(ElementIds.QuestionSubmit, question.Id)}").Click();
 
         // Assert
-        _harness.Sessions.Verify(store => store.AnswerAsync(_harness.OperatorId, session.Summary.Id, question.Id, option, It.IsAny<CancellationToken>()), Times.Once);
+        _harness.Sessions.Verify(store => store.AnswerAsync(_harness.OperatorId, question, option, It.IsAny<CancellationToken>()), Times.Once);
         Assert.Equal(DisplayMapper.AnswerSentMessage, cut.Find("#session-message").TextContent);
+    }
+
+    [Fact]
+    public void SessionPage_Options_OnlyTheFirstStandsOut()
+    {
+        // Arrange
+        var question = SessionFixtures.Question() with { Options = [Generated.NewMessageText(), Generated.NewMessageText()] };
+        var session = Known(SessionFixtures.Detail(question));
+        var options = DisplayMapper.ElementId(ElementIds.QuestionOption, question.Id);
+
+        // Act
+        var cut = Render(session.Summary.Id);
+
+        // Assert
+        Assert.Equal(Styles.Primary, cut.Find($"#{DisplayMapper.ElementId(options, 0)}").ClassName);
+        Assert.False(cut.Find($"#{DisplayMapper.ElementId(options, 1)}").HasAttribute(AttributeNames.Class));
     }
 
     [Fact]
@@ -100,7 +115,7 @@ public sealed class SessionPageTests : IDisposable
         var question = SessionFixtures.Question();
         var session = Known(SessionFixtures.Detail(question));
         var answer = Generated.NewMessageText();
-        _harness.Sessions.Setup(store => store.AnswerAsync(_harness.OperatorId, session.Summary.Id, question.Id, answer, It.IsAny<CancellationToken>())).ReturnsAsync(false);
+        _harness.Sessions.Setup(store => store.AnswerAsync(_harness.OperatorId, question, answer, It.IsAny<CancellationToken>())).ReturnsAsync(false);
         var cut = Render(session.Summary.Id);
 
         // Act
@@ -127,6 +142,70 @@ public sealed class SessionPageTests : IDisposable
         // Assert
         _harness.Sessions.Verify(store => store.AskAsync(_harness.OperatorId, session.Summary.Id, ask, It.IsAny<CancellationToken>()), Times.Once);
         Assert.True(cut.Find("#ask-submit").HasAttribute(AttributeNames.Disabled));
+    }
+
+    [Fact]
+    public void SessionPage_AllowingARequest_SendsTheOperatorsDecision()
+    {
+        // Arrange
+        var permission = SessionFixtures.Permission();
+        var session = Known(SessionFixtures.Detail() with { Permissions = [permission] });
+        _harness.Sessions.Setup(store => store.DecideAsync(_harness.OperatorId, permission, PermissionDecision.Allow, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        var cut = Render(session.Summary.Id);
+
+        // Act
+        cut.Find($"#{DisplayMapper.ElementId(ElementIds.PermissionAllow, permission.Id)}").Click();
+
+        // Assert
+        Assert.Equal(DisplayMapper.PermissionDecidedMessage, cut.Find("#session-message").TextContent);
+    }
+
+    [Fact]
+    public void SessionPage_DenyingAClosedRequest_SaysNothingWasSent()
+    {
+        // Arrange
+        var permission = SessionFixtures.Permission();
+        var session = Known(SessionFixtures.Detail() with { Permissions = [permission] });
+        _harness.Sessions.Setup(store => store.DecideAsync(_harness.OperatorId, permission, PermissionDecision.Deny, It.IsAny<CancellationToken>())).ReturnsAsync(false);
+        var cut = Render(session.Summary.Id);
+
+        // Act
+        cut.Find($"#{DisplayMapper.ElementId(ElementIds.PermissionDeny, permission.Id)}").Click();
+
+        // Assert
+        Assert.Equal(DisplayMapper.PermissionClosedMessage, cut.Find("#session-message").TextContent);
+    }
+
+    [Fact]
+    public void SessionPage_StoppedSession_OffersNoDecision()
+    {
+        // Arrange
+        var permission = SessionFixtures.Permission();
+        var detail = SessionFixtures.Detail();
+        var session = Known(detail with { Summary = detail.Summary with { StoppedAt = Generated.NewUtcTimestamp() }, Permissions = [permission] });
+
+        // Act
+        var cut = Render(session.Summary.Id);
+
+        // Assert
+        Assert.Empty(cut.FindAll($"#{DisplayMapper.ElementId(ElementIds.Permission, permission.Id)}"));
+        Assert.Contains(DisplayMapper.Timestamp(session.Summary.StoppedAt), cut.Find("#session-summary").TextContent, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SessionPage_SessionChanges_ShowsTheNewStepWithoutAReload()
+    {
+        // Arrange
+        var session = Known(SessionFixtures.Detail());
+        var cut = Render(session.Summary.Id);
+        var step = new TimelineEntry(Generated.NewUtcTimestamp(), TimelineKind.Tool, Generated.NewMessageText());
+        Known(session with { Timeline = [step] });
+
+        // Act
+        _harness.Changes.Announce(StoreArea.Sessions, session.Summary.Id);
+
+        // Assert
+        cut.WaitForAssertion(() => Assert.Contains(step.Text, cut.Find("#session-timeline").TextContent, StringComparison.Ordinal));
     }
 
     public void Dispose() => _harness.Dispose();

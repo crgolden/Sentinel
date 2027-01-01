@@ -14,6 +14,7 @@ public sealed class FeedRefreshServiceTests : IDisposable
     private readonly Mock<IListenerDirectory> _directory = new(MockBehavior.Strict);
     private readonly Mock<IFeedClient> _client = new(MockBehavior.Strict);
     private readonly Mock<IFeedCache> _cache = new(MockBehavior.Strict);
+    private readonly StoreChanges _changes = new();
     private readonly FeedRefreshService _service;
 
     public FeedRefreshServiceTests() =>
@@ -23,27 +24,8 @@ public sealed class FeedRefreshServiceTests : IDisposable
             _cache.Object,
             new FakeTimeProvider(),
             Options.Create(new FeedRefreshOptions(Generated.NewCount(), Generated.NewCount())),
-            _telemetry.Telemetry);
-
-    [Fact]
-    public void KindsFor_Caretaker_IncludesTheBoard()
-    {
-        // Act
-        var kinds = FeedRefreshService.KindsFor(ListenerKind.Caretaker);
-
-        // Assert
-        Assert.Equal([FeedKind.Status, FeedKind.Artifacts, FeedKind.Board], kinds);
-    }
-
-    [Fact]
-    public void KindsFor_Tool_ExcludesTheBoard()
-    {
-        // Act
-        var kinds = FeedRefreshService.KindsFor(ListenerKind.Tool);
-
-        // Assert
-        Assert.Equal([FeedKind.Status, FeedKind.Artifacts], kinds);
-    }
+            _telemetry.Telemetry,
+            _changes);
 
     [Fact]
     public async Task RefreshAll_OnlineListenerWithFeeds_CachesEachFeed()
@@ -63,6 +45,26 @@ public sealed class FeedRefreshServiceTests : IDisposable
         _cache.Verify(cache => cache.StoreAsync(online.Id, FeedKind.Status, json), Times.Once);
         _cache.Verify(cache => cache.StoreAsync(online.Id, FeedKind.Artifacts, json), Times.Once);
         _client.Verify(client => client.GetAsync(offline.Definition, It.IsAny<FeedKind>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task RefreshAll_FeedStored_AnnouncesTheListener()
+    {
+        // Arrange
+        List<StoreChange> announced = [];
+        _changes.Changed += announced.Add;
+        var online = ListenerFixtures.Online(ListenerFixtures.Definition());
+        var json = Generated.NewMessageText();
+        _directory.Setup(directory => directory.Listeners).Returns([online]);
+        _client.Setup(client => client.GetAsync(online.Definition, FeedKind.Status, It.IsAny<CancellationToken>())).ThrowsAsync(new HttpRequestException());
+        _client.Setup(client => client.GetAsync(online.Definition, FeedKind.Artifacts, It.IsAny<CancellationToken>())).ReturnsAsync(json);
+        _cache.Setup(cache => cache.StoreAsync(online.Id, FeedKind.Artifacts, json)).Returns(Task.CompletedTask);
+
+        // Act
+        await _service.RefreshAllAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Equal(new StoreChange(StoreArea.Feeds, online.Id), Assert.Single(announced));
     }
 
     [Fact]

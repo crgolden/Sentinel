@@ -27,13 +27,17 @@ using OpenTelemetry.Trace;
 using Sentinel;
 using Sentinel.Approvals;
 using Sentinel.Components;
+using Sentinel.Components.Shared;
 using Sentinel.Conversations;
 using Sentinel.Dispatch;
 using Sentinel.Feeds;
 using Sentinel.Health;
+using Sentinel.Investigations;
 using Sentinel.Listeners;
 using Sentinel.Logging;
 using Sentinel.Orchestrator;
+using Sentinel.RunQueues;
+using Sentinel.RunResults;
 using Sentinel.Sessions;
 using Serilog;
 using Shared.Extensions;
@@ -152,10 +156,25 @@ try
         .AddSingleton(_ => NpgsqlDataSource.Create(databaseConnection))
         .AddSingleton(Options.Create(Section<SessionActivityOptions>(builder.Configuration)))
         .AddSingleton<SessionActivity>()
+        .AddSingleton<StoreChanges>()
+        .AddScoped<UnsentText>()
         .AddSingleton(_ => new OperatorSigner(operatorSigningKey))
+        .AddSingleton(Options.Create(Section<CommandExpiryOptions>(builder.Configuration)))
         .AddSingleton<PostgresSessionStore>()
+        .AddSingleton<ICommandExpiry>(serviceProvider => serviceProvider.GetRequiredService<PostgresSessionStore>())
+        .AddHostedService<CommandExpiryService>()
         .AddSingleton<IMachineSessionStore>(serviceProvider => serviceProvider.GetRequiredService<PostgresSessionStore>())
         .AddSingleton<IOperatorSessionStore>(serviceProvider => serviceProvider.GetRequiredService<PostgresSessionStore>())
+        .AddSingleton<IBoardReader, PostgresBoardReader>()
+        .AddSingleton<PostgresRunQueueStore>()
+        .AddSingleton<IMachineRunQueueStore>(serviceProvider => serviceProvider.GetRequiredService<PostgresRunQueueStore>())
+        .AddSingleton<IOperatorRunQueueStore>(serviceProvider => serviceProvider.GetRequiredService<PostgresRunQueueStore>())
+        .AddSingleton<PostgresInvestigationStore>()
+        .AddSingleton<IMachineInvestigationStore>(serviceProvider => serviceProvider.GetRequiredService<PostgresInvestigationStore>())
+        .AddSingleton<IOperatorInvestigationStore>(serviceProvider => serviceProvider.GetRequiredService<PostgresInvestigationStore>())
+        .AddSingleton<PostgresRunResultStore>()
+        .AddSingleton<IMachineRunResultStore>(serviceProvider => serviceProvider.GetRequiredService<PostgresRunResultStore>())
+        .AddSingleton<IOperatorRunResultStore>(serviceProvider => serviceProvider.GetRequiredService<PostgresRunResultStore>())
         .ConfigureHttpJsonOptions(options =>
         {
             options.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.KebabCaseLower));
@@ -289,6 +308,13 @@ try
             [CookieAuthenticationDefaults.AuthenticationScheme, OpenIdConnectDefaults.AuthenticationScheme]))
         .RequireAuthorization();
     app.MapSessionEndpoints();
+    app.MapSessionStateEndpoints();
+    app.MapMachineStatusEndpoints();
+    app.MapCommandEndpoints();
+    app.MapReportEndpoints();
+    app.MapRunQueueEndpoints();
+    app.MapRunResultEndpoints();
+    app.MapInvestigationEndpoints();
     app.MapStaticAssets();
     app.MapRazorComponents<App>()
         .AddInteractiveServerRenderMode()

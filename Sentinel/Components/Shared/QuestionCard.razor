@@ -1,32 +1,49 @@
+@inject UnsentText Unsent
+
 @if (Question is { } question)
 {
-    <div class="card mb-3 @(question.IsOpen ? "border-2 border-warning" : null)" id="@DisplayMapper.ElementId(ElementIds.Question, question.Id)">
-        <div class="card-header fw-semibold">@question.Question</div>
-        <div class="card-body">
-            <pre class="bg-body-tertiary border rounded p-2 small mb-2 text-wrap">@question.Context</pre>
-            <p class="mb-2"><span class="fw-semibold">Recommendation:</span> @question.Recommendation</p>
-            <p class="small text-muted mb-2">Asked @DisplayMapper.Timestamp(question.AskedAt). Only you can decide this: @question.Authority</p>
-            @if (question.IsOpen)
+    <article class="@(question.IsOpen ? Styles.CardWaiting : Styles.CardSettled)" id="@DisplayMapper.ElementId(ElementIds.Question, question.Id)">
+        <p class="@Styles.CardTitle">@question.Question</p>
+        <div class="@Styles.Meta">
+            <span>Parked <Moment At="question.AskedAt" /></span>
+            <span class="@Styles.Mono">@question.Id</span>
+            @if (question.AnsweredAt is { } answeredAt)
             {
-                <div class="d-flex flex-wrap gap-2 mb-2">
-                    @foreach (var (index, option) in question.Options.Index())
-                    {
-                        <button type="button" class="btn btn-outline-primary btn-sm" id="@DisplayMapper.ElementId(DisplayMapper.ElementId(ElementIds.QuestionOption, question.Id), index)" @onclick="() => Answer = option">@option</button>
-                    }
-                </div>
-                <textarea class="form-control form-control-sm mb-2" rows="3" placeholder="Your answer" id="@DisplayMapper.ElementId(ElementIds.QuestionAnswer, question.Id)" @bind="Answer" @bind:event="oninput"></textarea>
-                <button type="button" class="btn btn-success btn-sm" id="@DisplayMapper.ElementId(ElementIds.QuestionSubmit, question.Id)" disabled="@(Busy || IsNullOrWhiteSpace(Answer))" @onclick="SubmitAsync">Send answer</button>
+                <span>Answered <Moment At="answeredAt" /></span>
             }
-            else if (question.Answer is { } answer)
+            @if (question.WithdrawnAt is { } withdrawnAt)
             {
-                <p class="mb-0"><span class="fw-semibold">Answered @DisplayMapper.Timestamp(question.AnsweredAt):</span> @answer</p>
-            }
-            else
-            {
-                <p class="mb-0 text-muted">Withdrawn @DisplayMapper.Timestamp(question.WithdrawnAt): @question.WithdrawnReason</p>
+                <span>Withdrawn <Moment At="withdrawnAt" /></span>
             }
         </div>
-    </div>
+        @if (question.IsOpen)
+        {
+            <div class="@Styles.Block"><span class="@Styles.Label">Context</span><p class="@Styles.Text">@question.Context</p></div>
+            <div class="@Styles.Block"><span class="@Styles.Label">The session's recommendation</span><p class="@Styles.Text">@question.Recommendation</p></div>
+            <div class="@Styles.Block"><span class="@Styles.Label">Why only you can decide</span><p class="@Styles.Text">@question.Authority</p></div>
+            @if (question.Options.Count > 0)
+            {
+                <div class="@Styles.Row">
+                    @foreach (var (index, option) in question.Options.Index())
+                    {
+                        <button type="button" class="@(index == 0 ? Styles.Primary : null)" id="@DisplayMapper.ElementId(DisplayMapper.ElementId(ElementIds.QuestionOption, question.Id), index)" disabled="@Busy" @onclick="() => SendAsync(question, option)">@option</button>
+                    }
+                </div>
+            }
+            <UnsentTextArea Id="@DisplayMapper.ElementId(ElementIds.QuestionAnswer, question.Id)" StorageKey="@StorageKey(question)" Placeholder="Or write your own answer" Rows="3" @bind-Value="Answer" />
+            <div class="@Styles.Row">
+                <button type="button" id="@DisplayMapper.ElementId(ElementIds.QuestionSubmit, question.Id)" disabled="@(Busy || IsNullOrWhiteSpace(Answer))" @onclick="SubmitAsync">Send answer</button>
+                @if (Busy)
+                {
+                    <span class="@Styles.Status" role="status">Saving</span>
+                }
+            </div>
+        }
+        else
+        {
+            <p class="@Styles.Answer">@(question.Answer ?? question.WithdrawnReason)</p>
+        }
+    </article>
 }
 
 @code {
@@ -42,6 +59,8 @@
 
     private bool Busy { get; set; }
 
+    private static string StorageKey(SessionQuestion question) => UnsentText.Key(question.SessionId, question.Id);
+
     private async Task SubmitAsync()
     {
         if (Question is not { } question || Answer is not { } answer || IsNullOrWhiteSpace(answer))
@@ -49,8 +68,14 @@
             return;
         }
 
+        await SendAsync(question, answer.Trim());
+    }
+
+    private async Task SendAsync(SessionQuestion question, string answer)
+    {
         Busy = true;
-        await OnAnswered.InvokeAsync(new QuestionAnswered(question.Id, answer.Trim()));
+        await OnAnswered.InvokeAsync(new QuestionAnswered(question, answer));
+        await Unsent.KeepAsync(StorageKey(question), null);
         Busy = false;
     }
 }

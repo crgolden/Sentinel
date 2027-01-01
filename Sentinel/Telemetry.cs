@@ -12,6 +12,7 @@ public sealed class Telemetry : IDisposable
     private readonly Counter<long> _feedRefreshFailureCounter;
     private readonly Counter<long> _dispatchFailureCounter;
     private readonly Counter<long> _approvalDecisionCounter;
+    private readonly Counter<long> _machineCheckInCounter;
 
     public Telemetry(IMeterFactory meterFactory, IOptions<TelemetryOptions> telemetryOptions)
     {
@@ -28,6 +29,9 @@ public sealed class Telemetry : IDisposable
         _approvalDecisionCounter = meter.CreateCounter<long>(
             Metrics.ApprovalDecisionCounterName,
             description: telemetryOptions.Value.ApprovalDecisionDescription);
+        _machineCheckInCounter = meter.CreateCounter<long>(
+            Metrics.MachineCheckInCounterName,
+            description: telemetryOptions.Value.MachineCheckInDescription);
     }
 
     public Activity? StartActivity(string name) =>
@@ -77,6 +81,14 @@ public sealed class Telemetry : IDisposable
                 { Metrics.DecisionTagName, approved ? Metrics.ApprovedDecision : Metrics.RejectedDecision },
             });
 
+    public void MachineCheckedIn(string machineId) =>
+        _machineCheckInCounter.Add(
+            Metrics.OccurrencesPerEvent,
+            new TagList
+            {
+                { Metrics.MachineTagName, machineId },
+            });
+
     public void Dispose() => _activitySource.Dispose();
 
     internal static class Metrics
@@ -93,7 +105,11 @@ public sealed class Telemetry : IDisposable
 
         public const string ApprovalDecisionCounterName = "sentinel.approvals.decisions";
 
+        public const string MachineCheckInCounterName = "sentinel.machines.check_ins";
+
         public const string ListenerTagName = "listener";
+
+        public const string MachineTagName = "machine";
 
         public const string TargetTagName = "target";
 

@@ -11,7 +11,7 @@ public sealed class ActivityListenerTests : IDisposable
 {
     private readonly Mock<ISessionApi> _api = new(MockBehavior.Strict);
     private readonly TimerSignalingTimeProvider _timeProvider = new();
-    private readonly SyncOptions _options = new(Generated.NewText(), Generated.NewCount(), Generated.NewCount());
+    private readonly SyncOptions _options = new(Generated.NewText(), Generated.NewCount(), Generated.NewCount(), Generated.NewCount());
     private readonly ActivityListener _listener;
 
     public ActivityListenerTests() => _listener = new ActivityListener(_api.Object, _timeProvider, Options.Create(_options));
@@ -87,6 +87,37 @@ public sealed class ActivityListenerTests : IDisposable
 
         // Assert
         Assert.True(waiting.IsCompletedSuccessfully);
+    }
+
+    [Fact]
+    public async Task Wait_WokenBefore_ReturnsAtOnceAndOnlyOnce()
+    {
+        // Arrange
+        _listener.Wake();
+
+        // Act
+        var first = _listener.WaitAsync(TestContext.Current.CancellationToken);
+        await first;
+        var second = _listener.WaitAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.False(second.IsCompleted);
+        _timeProvider.Advance(TimeSpan.FromSeconds(_options.IntervalSeconds));
+        await second;
+    }
+
+    [Fact]
+    public async Task Wait_SomethingChanged_ReturnsAndLeavesTheArrival()
+    {
+        // Arrange
+        Stream(ActivityListener.Changed);
+        await _listener.ListenAsync(TestContext.Current.CancellationToken);
+
+        // Act
+        await _listener.WaitAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.True(_listener.TakeArrival());
     }
 
     public void Dispose() => _listener.Dispose();

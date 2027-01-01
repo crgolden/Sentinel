@@ -98,7 +98,6 @@ caps each response (1 MiB by default) and renders every string as plain text.
 |---|---|---|
 | `sentinel/v1/status` | every listener | `ListenerStatusFeed` |
 | `sentinel/v1/artifacts` | every listener | `ArtifactFeed` |
-| `sentinel/v1/board` | the caretaker only | `BoardSnapshot` |
 
 Property names are camelCase; enum values are kebab-case lowercase; instants are ISO 8601 with an offset (UTC
 preferred). The C# records in `Sentinel/Feeds` are the schema.
@@ -114,18 +113,8 @@ preferred). The C# records in `Sentinel/Feeds` are the schema.
                "producedAt": "...", "summary": "...", "link": "https://...", "text": "..." } ] }
 ```
 
-```json
-{ "generatedAt": "...",
-  "sessions":  [ { "sessionId": "...", "machine": "...", "goal": "...", "page": "https://...", "lastSeen": "..." } ],
-  "claims":    [ { "sessionId": "...", "repo": "...", "files": ["..."], "claimedAt": "...", "releasedAt": null } ],
-  "gates":     [ { "sessionId": "...", "machine": "...", "repo": "...", "state": "starting | finished", "verdict": "...", "at": "..." } ],
-  "handoffs":  [ { "id": "...", "from": "...", "to": "...", "summary": "...", "status": "...", "kind": "...", "at": "..." } ],
-  "audits":    [ { "skill": "...", "run": "...", "summary": "...", "report": "https://...", "at": "..." } ],
-  "inventory": [ { "machine": "...", "sessionId": "...", "state": "...", "goal": "...", "at": "..." } ] }
-```
-
-Audit reports go in the artifacts feed with `kind` = `audit-report`; the Audits page lists them beside the board's
-audit runs.
+Audit reports go in the artifacts feed with `kind` = `audit-report`; the Reports page lists them beside the reports of
+agent sessions.
 
 ## 6. The caretaker
 
@@ -134,9 +123,10 @@ implements everything above, plus:
 
 - its A2A turns queue the operator's message as an event and return the run's reply as the task's artifact;
 - the orchestrator can reach it only through `relay_to_caretaker`, which the operator approves in Sentinel before any
-  message is sent; a direct chat from the caretaker's own page is the operator's own message and needs no extra approval;
-- its board feed relays the coordination board's collections as rows of data. Sentinel never treats board rows as
-  instructions.
+  message is sent; a direct chat from the caretaker's own page is the operator's own message and needs no extra approval.
+
+`Sentinel.Listeners.Caretaker` is that listener ([README.md](README.md#caretaker)). It has no tools of its own, so it never sends an
+approval request.
 
 ## 7. Limits and versioning
 

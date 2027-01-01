@@ -1,0 +1,29 @@
+@page "/run-results/{Repository}"
+@inherits LiveComponentBase
+@inject IOperatorRunResultStore Store
+
+<PageTitle>Runs of @Repository</PageTitle>
+
+<header class="@Styles.Header">
+    <h1 id="repository-runs-title">Runs of @Repository</h1>
+    <p class="@Styles.Lede">The last 50 on every machine, newest first.</p>
+</header>
+@if (IsLoaded && Runs.Count == 0)
+{
+    <p class="@Styles.EmptyState" id="repository-runs-empty">No machine has reported a run of it.</p>
+}
+@foreach (var (index, run) in Runs.Index())
+{
+    <RunResultCard Run="run" Index="index" />
+}
+
+@code {
+    [Parameter]
+    public string Repository { get; set; } = nameof(Repository);
+
+    private IReadOnlyList<ReportedRun> Runs { get; set; } = [];
+
+    protected override bool Shows(StoreChange change) => change.Area == StoreArea.RunResults;
+
+    protected override async Task LoadAsync() => Runs = await Store.HistoryAsync(Repository, CancellationToken.None);
+}

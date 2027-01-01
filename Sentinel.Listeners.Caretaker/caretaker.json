@@ -1,0 +1,45 @@
+{
+  "AllowedHosts": "*",
+  "Kestrel": {
+    "Endpoints": {
+      "Listener": {
+        "Url": "http://localhost:5280"
+      },
+      "Upstreams": {
+        "Url": "http://127.0.0.1:5281"
+      }
+    }
+  },
+  "CaretakerOptions": {
+    "Lanes": 1,
+    "OperatorLanes": 1,
+    "Poll": "00:00:02",
+    "Silence": "00:01:00",
+    "MaxAttempts": 3,
+    "RetryDelay": "00:05:00",
+    "AnswerDelay": "00:00:15",
+    "History": "7.00:00:00",
+    "MaxRequestBytes": 1048576
+  },
+  "CardOptions": {
+    "Name": "Caretaker",
+    "Description": "Works queued events in short unattended runs: scheduled audits, alerts, follow-ups and the operator's messages.",
+    "Version": "1.0.0",
+    "SkillId": "work-an-event",
+    "SkillDescription": "Queues a message as an event, works it in a run of its own, and returns what the run replied."
+  },
+  "TextOptions": {
+    "Waiting": "The run is waiting for your answer to question {0}.",
+    "Failed": "The run failed: {0}",
+    "NoReply": "The run finished without a reply.",
+    "WorkerCheck": "worker",
+    "WorkerSilent": "The worker has stopped checking for events.",
+    "EventCheck": "event {0} from {1}"
+  },
+  "RunOptions": {
+    "Command": [],
+    "Limit": "04:00:00"
+  },
+  "Schedules": [],
+  "EventSources": {}
+}

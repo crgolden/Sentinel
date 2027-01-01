@@ -1,0 +1,26 @@
+@page "/run-results"
+@inherits LiveComponentBase
+@inject IOperatorRunResultStore Store
+
+<PageTitle>Run results</PageTitle>
+
+<header class="@Styles.Header">
+    <h1 id="run-results-title">Run results (@Runs.Count)</h1>
+    <p class="@Styles.Lede">The last run of each checkout on every machine. A result is current while the checkout still holds what was run.</p>
+</header>
+@if (IsLoaded && Runs.Count == 0)
+{
+    <p class="@Styles.EmptyState" id="run-results-empty">No machine has reported a run.</p>
+}
+@foreach (var (index, run) in Runs.Index())
+{
+    <RunResultCard Run="run" Index="index" />
+}
+
+@code {
+    private IReadOnlyList<ReportedRun> Runs { get; set; } = [];
+
+    protected override bool Shows(StoreChange change) => change.Area == StoreArea.RunResults;
+
+    protected override async Task LoadAsync() => Runs = await Store.LatestAsync(CancellationToken.None);
+}

@@ -18,6 +18,7 @@ public sealed class TelemetryTests : IDisposable
             [Telemetry.Metrics.FeedRefreshFailureCounterName] = _harness.Descriptions.FeedRefreshFailureDescription,
             [Telemetry.Metrics.DispatchFailureCounterName] = _harness.Descriptions.DispatchFailureDescription,
             [Telemetry.Metrics.ApprovalDecisionCounterName] = _harness.Descriptions.ApprovalDecisionDescription,
+            [Telemetry.Metrics.MachineCheckInCounterName] = _harness.Descriptions.MachineCheckInDescription,
         };
 
         // Act

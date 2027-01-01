@@ -7,24 +7,27 @@
 
 <PageTitle>Sentinel</PageTitle>
 
-<div class="d-flex align-items-center justify-content-between mb-4">
-    <h1 class="h3 mb-0">Listeners</h1>
-    <a href="@PageRoutes.Approvals" class="btn btn-sm @(PendingApprovals > 0 ? "btn-warning" : "btn-outline-secondary")" id="dashboard-approvals">
+<header class="@Styles.CardHead">
+    <div class="@Styles.Header">
+        <h1>Listeners</h1>
+        <p class="@Styles.Lede">The agents Sentinel can talk to, and how each one is doing.</p>
+    </div>
+    <a href="@PageRoutes.Approvals" class="@Styles.ButtonLink" id="dashboard-approvals">
         Pending approvals
         @if (IsLoaded)
         {
-            <span class="badge bg-dark" id="dashboard-approval-count">@PendingApprovals</span>
+            <span class="@Styles.Badge @(PendingApprovals > 0 ? DisplayMapper.Warning : DisplayMapper.Neutral)" id="dashboard-approval-count">@PendingApprovals</span>
         }
     </a>
-</div>
+</header>
 
 @if (Directory.Listeners.Count == 0)
 {
-    <p class="text-muted" id="dashboard-empty">No listeners are configured.</p>
+    <p class="@Styles.EmptyState" id="dashboard-empty">No listeners are configured.</p>
 }
 else
 {
-    <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-4" id="listener-grid">
+    <div class="@Styles.Tiles" id="listener-grid">
         @foreach (var listener in Directory.Listeners)
         {
             <ListenerTile @key="listener.Id" Snapshot="listener" Status="Statuses.GetValueOrDefault(listener.Id)" />

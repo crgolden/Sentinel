@@ -16,11 +16,14 @@ public sealed class OperatorSigner(string privateKey) : IDisposable
 
     public void Dispose() => _key.Dispose();
 
-    internal OperatorChanges Sign(OperatorChanges changes) =>
-        changes with { Answered = [.. changes.Answered.Select(Sign)], Asked = [.. changes.Asked.Select(Sign)] };
+    internal OperatorSignature Answer(SessionQuestion question, string answer, DateTimeOffset at) =>
+        Sign(new OperatorWords(OperatorWordsKind.Answer, question.SessionId, question.Id, answer, at, new AnsweredQuestion(question.Question, question.Context, question.Recommendation, question.Options)));
 
-    internal StoredSession Sign(StoredSession session) =>
-        session with { Answered = [.. session.Answered.Select(Sign)], Asked = [.. session.Asked.Select(Sign)] };
+    internal OperatorSignature Ask(string sessionId, Guid id, string text, DateTimeOffset at) =>
+        Sign(new OperatorWords(OperatorWordsKind.Ask, sessionId, id.ToString(), text, at, null));
+
+    internal OperatorSignature Decision(SessionPermission permission, PermissionDecision decision, DateTimeOffset at) =>
+        Sign(new OperatorWords(OperatorWordsKind.Permission, permission.SessionId, permission.Id, PostgresCommands.Name(decision), at, null) { Permission = new RequestedPermission(permission.Tool, permission.Detail) });
 
     private static RSA Import(string privateKey)
     {
@@ -28,14 +31,6 @@ public sealed class OperatorSigner(string privateKey) : IDisposable
         key.ImportPkcs8PrivateKey(Convert.FromBase64String(privateKey), out _);
         return key;
     }
-
-    private SessionQuestion Sign(SessionQuestion question) =>
-        question is { Answer: { } answer, AnsweredAt: { } answeredAt }
-            ? question with { Signature = Sign(new OperatorWords(OperatorWordsKind.Answer, question.SessionId, question.Id, answer, answeredAt, new AnsweredQuestion(question.Question, question.Context, question.Recommendation, question.Options))) }
-            : question;
-
-    private SessionAsk Sign(SessionAsk ask) =>
-        ask with { Signature = Sign(new OperatorWords(OperatorWordsKind.Ask, ask.SessionId, ask.Id.ToString(), ask.Question, ask.AskedAt, null)) };
 
     private OperatorSignature Sign(OperatorWords words)
     {

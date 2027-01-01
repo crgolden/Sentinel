@@ -10,5 +10,13 @@ public sealed record SessionSummary(
     DateTimeOffset StartedAt,
     DateTimeOffset LastSeenAt,
     DateTimeOffset? EndedAt,
+    DateTimeOffset? StoppedAt,
     long OpenItems,
-    long OpenQuestions);
+    long OpenQuestions,
+    long OpenPermissions,
+    MachineStatus Machine)
+{
+    public DateTimeOffset? GoalAskedAt { get; init; }
+
+    public DateTimeOffset? OverAt => StoppedAt ?? EndedAt;
+}

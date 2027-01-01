@@ -1,39 +1,37 @@
 @if (Snapshot is { } snapshot)
 {
-<div class="col">
-    <div class="card h-100 border-2 @DisplayMapper.BorderClass(snapshot)" id="@DisplayMapper.ElementId(ElementIds.ListenerTile, snapshot.Id)">
-        <div class="card-header d-flex align-items-center justify-content-between">
-            <span class="fw-semibold text-truncate">@snapshot.Definition.DisplayName</span>
-            <StatusBadge State="snapshot.State" Id="@DisplayMapper.ElementId(ElementIds.ListenerState, snapshot.Id)" />
+    <article class="@Styles.Card @DisplayMapper.BorderClass(snapshot)" id="@DisplayMapper.ElementId(ElementIds.ListenerTile, snapshot.Id)">
+        <div class="@Styles.CardHead">
+            <p class="@Styles.CardTitle">@snapshot.Definition.DisplayName</p>
+            <div class="@Styles.Row">
+                @if (snapshot.Definition.Kind == ListenerKind.Caretaker)
+                {
+                    <span class="@Styles.Badge @DisplayMapper.Info" id="@DisplayMapper.ElementId(ElementIds.ListenerCaretaker, snapshot.Id)">Caretaker</span>
+                }
+                <StatusBadge State="snapshot.State" Id="@DisplayMapper.ElementId(ElementIds.ListenerState, snapshot.Id)" />
+            </div>
         </div>
-        <div class="card-body">
-            @if (snapshot.Definition.Kind == ListenerKind.Caretaker)
-            {
-                <p class="mb-2"><span class="badge bg-primary" id="@DisplayMapper.ElementId(ElementIds.ListenerCaretaker, snapshot.Id)">Caretaker</span></p>
-            }
-            @if (snapshot.Card is { } card)
-            {
-                <p class="small mb-2">@card.Description</p>
-                <p class="small text-muted mb-0">@Join(", ", card.Skills.Select(skill => skill.Name))</p>
-            }
-            else if (snapshot.State != ListenerState.Unknown)
-            {
-                <p class="small text-muted mb-0" id="@DisplayMapper.ElementId(ElementIds.ListenerProblemText, snapshot.Id)">@DisplayMapper.Label(snapshot.Problem)</p>
-            }
-            @if (Status is { } status)
-            {
-                <p class="mt-2 mb-0">
-                    <span class="badge @DisplayMapper.BadgeClass(status.Health)" id="@DisplayMapper.ElementId(ElementIds.ListenerHealthBadge, snapshot.Id)">@status.Health</span>
-                    <span class="small ms-1">@status.Summary</span>
-                </p>
-            }
+        @if (snapshot.Card is { } card)
+        {
+            <p class="@Styles.Plain">@card.Description</p>
+            <p class="@Styles.Muted">@Join(", ", card.Skills.Select(skill => skill.Name))</p>
+        }
+        else if (snapshot.State != ListenerState.Unknown)
+        {
+            <p class="@Styles.Muted" id="@DisplayMapper.ElementId(ElementIds.ListenerProblemText, snapshot.Id)">@DisplayMapper.Label(snapshot.Problem)</p>
+        }
+        @if (Status is { } status)
+        {
+            <p class="@Styles.Plain">
+                <span class="@Styles.Badge @DisplayMapper.BadgeClass(status.Health)" id="@DisplayMapper.ElementId(ElementIds.ListenerHealthBadge, snapshot.Id)">@status.Health</span>
+                @status.Summary
+            </p>
+        }
+        <div class="@Styles.CardHead">
+            <p class="@Styles.Muted">Checked <Moment At="snapshot.LastCheckedAt" /></p>
+            <a href="@PageRoutes.Listener(snapshot.Id)" class="@Styles.ButtonLink" id="@DisplayMapper.ElementId(ElementIds.ListenerOpen, snapshot.Id)">Open</a>
         </div>
-        <div class="card-footer d-flex align-items-center justify-content-between small">
-            <span class="text-muted">Checked @DisplayMapper.Timestamp(snapshot.LastCheckedAt)</span>
-            <a href="@PageRoutes.Listener(snapshot.Id)" class="btn btn-sm btn-outline-primary" id="@DisplayMapper.ElementId(ElementIds.ListenerOpen, snapshot.Id)">Open</a>
-        </div>
-    </div>
-</div>
+    </article>
 }
 
 @code {

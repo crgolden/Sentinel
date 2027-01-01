@@ -35,6 +35,7 @@ public sealed class SessionSync(ISessionFiles files, ISessionApi api, ICommitHis
             state = await FetchAsync(state, cancellationToken);
         }
 
+        state = await SendReportsAsync(state, cancellationToken);
         return failures.Count == 0 ? state : throw new AggregateException(failures);
     }
 
@@ -57,6 +58,7 @@ public sealed class SessionSync(ISessionFiles files, ISessionApi api, ICommitHis
         {
             if (!files.SessionIds().Contains(sessionId, StringComparer.Ordinal))
             {
+                await api.MoveHereAsync(sessionId, cancellationToken);
                 await RestoreAsync(sessionId, cancellationToken);
             }
 
@@ -80,7 +82,7 @@ public sealed class SessionSync(ISessionFiles files, ISessionApi api, ICommitHis
 
         if (!state.Sent.ContainsKey(sessionId) && await api.FindAsync(sessionId, cancellationToken) is { } stored)
         {
-            await MergeAsync(sessionId, stored.Answered, stored.Asked, [], cancellationToken);
+            await MergeAsync(sessionId, held => held.With(stored.Answered, stored.Asked).With(stored.Handoffs), cancellationToken);
         }
 
         return await SaveAsync(state.WithSent(sessionId, digest), cancellationToken);
@@ -96,9 +98,22 @@ public sealed class SessionSync(ISessionFiles files, ISessionApi api, ICommitHis
             return false;
         }
 
-        await MergeAsync(sessionId, stored.Answered, stored.Asked, [], cancellationToken);
+        await MergeAsync(sessionId, held => held.With(stored.Answered, stored.Asked).With(stored.Handoffs), cancellationToken);
         await files.RestoreRecordAsync(sessionId, stored.Record, cancellationToken);
         return true;
+    }
+
+    private async Task<SyncState> SendReportsAsync(SyncState state, CancellationToken cancellationToken)
+    {
+        foreach (var report in files.Reports().Where(report => state.Holds(report) && !state.Knows(report)))
+        {
+            if (await api.SendReportAsync(report, await files.ReadReportAsync(report, cancellationToken), cancellationToken) is { } sent)
+            {
+                state = await SaveAsync(state.With(report, sent), cancellationToken);
+            }
+        }
+
+        return state;
     }
 
     private async Task<bool> LandAsync(IEnumerable<string> sessionIds, CancellationToken cancellationToken)
@@ -147,19 +162,22 @@ public sealed class SessionSync(ISessionFiles files, ISessionApi api, ICommitHis
         var answered = changes.Answered.ToLookup(row => row.SessionId, StringComparer.Ordinal);
         var asked = changes.Asked.ToLookup(row => row.SessionId, StringComparer.Ordinal);
         var committed = changes.Committed.ToLookup(row => row.SessionId, StringComparer.Ordinal);
-        foreach (var sessionId in state.Sent.Keys.Where(sessionId => answered.Contains(sessionId) || asked.Contains(sessionId) || committed.Contains(sessionId)))
+        var marked = changes.Marked.ToLookup(row => row.SessionId, StringComparer.Ordinal);
+        var decided = changes.Decided.ToLookup(row => row.SessionId, StringComparer.Ordinal);
+        foreach (var sessionId in state.Sent.Keys)
         {
-            await MergeAsync(sessionId, answered[sessionId], asked[sessionId], committed[sessionId], cancellationToken);
+            List<HandoffRow> handoffs = [.. changes.Handoffs.Where(handoff => handoff.Concerns(sessionId))];
+            if (answered.Contains(sessionId) || asked.Contains(sessionId) || committed.Contains(sessionId) || marked.Contains(sessionId) || decided.Contains(sessionId) || handoffs.Count > 0)
+            {
+                await MergeAsync(sessionId, held => held.With(answered[sessionId], asked[sessionId]).With(committed[sessionId]).With(marked[sessionId]).With(handoffs).WithDecided(decided[sessionId]), cancellationToken);
+            }
         }
 
         return await SaveAsync(state with { Revision = changes.Revision }, cancellationToken);
     }
 
-    private async Task MergeAsync(string sessionId, IEnumerable<OperatorRow> answered, IEnumerable<OperatorRow> asked, IEnumerable<CommittedRow> committed, CancellationToken cancellationToken)
-    {
-        var held = await files.ReadOperatorAsync(sessionId, cancellationToken);
-        await files.WriteOperatorAsync(sessionId, held.With(answered, asked).With(committed), cancellationToken);
-    }
+    private async Task MergeAsync(string sessionId, Func<OperatorFile, OperatorFile> merge, CancellationToken cancellationToken) =>
+        await files.WriteOperatorAsync(sessionId, merge(await files.ReadOperatorAsync(sessionId, cancellationToken)), cancellationToken);
 
     private async Task<SyncState> SaveAsync(SyncState state, CancellationToken cancellationToken)
     {

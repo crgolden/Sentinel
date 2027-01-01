@@ -1,0 +1,109 @@
+@using Microsoft.JSInterop
+@inject IJSRuntime Browser
+
+@if (Commit is { } commit)
+{
+    var facts = CommitFacts.Of(commit.Detail);
+    <article class="@(commit.IsCommitted ? Styles.CardSettled : Styles.CardWaiting)" id="@DisplayMapper.ElementId(ElementIds.CommitMessageCard, commit.Id)">
+        <div class="@Styles.CardHead">
+            <p class="@Styles.CardTitle">@commit.Repository</p>
+            <span class="@Styles.Badge @DisplayMapper.BadgeClass(commit)">@DisplayMapper.Label(commit)</span>
+        </div>
+        <div class="@Styles.Meta" id="@DisplayMapper.ElementId(ElementIds.CommitFacts, commit.Id)">
+            @if (facts.Checkout is { } checkout)
+            {
+                <span class="@Styles.Mono">@checkout</span>
+            }
+            @if (facts.FileCount is { } fileCount)
+            {
+                <span>@fileCount file(s)</span>
+            }
+            @if (facts.GateCompletedAt is { } gateCompletedAt)
+            {
+                <span>Gate @facts.GateVerdict <Moment At="gateCompletedAt" /></span>
+            }
+            <span>Written <Moment At="commit.WrittenAt" /></span>
+            @if (commit.MarkedAt is { } markedAt)
+            {
+                <span>Marked committed <Moment At="markedAt" /></span>
+            }
+            @if (commit.LandedAt is { } landedAt)
+            {
+                <span>Found committed <Moment At="landedAt" /></span>
+            }
+        </div>
+        @if (!commit.IsCommitted)
+        {
+            @if (DisplayMapper.Coverage(facts) is { } coverage)
+            {
+                <p class="@Styles.Plain" id="@DisplayMapper.ElementId(ElementIds.CommitCoverage, commit.Id)">@coverage</p>
+            }
+            @if (facts.GateUnproven.Count > 0)
+            {
+                <p class="@Styles.Muted" id="@DisplayMapper.ElementId(ElementIds.CommitUnproven, commit.Id)">Unproven steps: @Join(", ", facts.GateUnproven)</p>
+            }
+            <p class="@(commit.IsReady(facts) ? Styles.Plain : Styles.Warn)" id="@DisplayMapper.ElementId(ElementIds.CommitReadiness, commit.Id)">@DisplayMapper.Readiness(commit, facts) (as of <Moment At="commit.WrittenAt" />)</p>
+        }
+        <pre class="@Styles.Message">@commit.Message</pre>
+        <div class="@Styles.Row">
+            <button type="button" class="@Styles.Primary" id="@DisplayMapper.ElementId(ElementIds.CommitCopy, commit.Id)" @onclick="CopyAsync">Copy message</button>
+            @if (!commit.IsCommitted)
+            {
+                <button type="button" id="@DisplayMapper.ElementId(ElementIds.CommitMark, commit.Id)" disabled="@Busy" @onclick="MarkAsync">Committed</button>
+            }
+            else if (commit.LandedAt is null)
+            {
+                <button type="button" id="@DisplayMapper.ElementId(ElementIds.CommitMarkUndo, commit.Id)" disabled="@Busy" @onclick="TakeBackAsync">Undo mark</button>
+            }
+            @if (Copied is { } copied)
+            {
+                <span class="@Styles.Status" role="status" id="@DisplayMapper.ElementId(ElementIds.CommitCopied, commit.Id)">@copied</span>
+            }
+        </div>
+    </article>
+}
+
+@code {
+    [Parameter]
+    [EditorRequired]
+    public CommitMessage? Commit { get; set; }
+
+    [Parameter]
+    [EditorRequired]
+    public EventCallback<CommitMessage> OnMarked { get; set; }
+
+    [Parameter]
+    [EditorRequired]
+    public EventCallback<CommitMessage> OnTakenBack { get; set; }
+
+    private bool Busy { get; set; }
+
+    private string? Copied { get; set; }
+
+    private async Task CopyAsync()
+    {
+        try
+        {
+            await Browser.InvokeVoidAsync(BrowserFunctions.CopyText, Commit?.Message);
+            Copied = DisplayMapper.CopiedMessage;
+        }
+        catch (JSException)
+        {
+            Copied = DisplayMapper.CopyFailedMessage;
+        }
+    }
+
+    private async Task MarkAsync()
+    {
+        Busy = true;
+        await OnMarked.InvokeAsync(Commit);
+        Busy = false;
+    }
+
+    private async Task TakeBackAsync()
+    {
+        Busy = true;
+        await OnTakenBack.InvokeAsync(Commit);
+        Busy = false;
+    }
+}

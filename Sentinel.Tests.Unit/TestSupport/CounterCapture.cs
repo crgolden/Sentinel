@@ -42,6 +42,8 @@ internal sealed class CounterCapture : IDisposable
 
     public void Dispose() => _listener.Dispose();
 
+    public void Observe() => _listener.RecordObservableInstruments();
+
     private void OnMeasurement(
         Instrument instrument,
         long measurement,

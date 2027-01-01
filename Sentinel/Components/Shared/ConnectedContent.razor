@@ -1,9 +1,38 @@
-<fieldset disabled="@(!RendererInfo.IsInteractive)" id="@ElementIds.ConnectedContent">
-    @ChildContent
+@using Microsoft.JSInterop
+@inject NavigationManager Navigation
+@inject IJSRuntime Browser
+
+@if (!RendererInfo.IsInteractive)
+{
+    <p class="@Styles.CardWaiting mb-5" role="status" id="@ElementIds.ConnectionNotice"><span>Connecting to Sentinel. The buttons work once this message goes away. If it stays, <a href="@Navigation.Uri" id="@ElementIds.ConnectionReload">reload the page</a>.</span></p>
+}
+<fieldset class="@Styles.Stack" disabled="@(!RendererInfo.IsInteractive)" id="@ElementIds.ConnectedContent">
+    <CascadingValue Value="Clock">@ChildContent</CascadingValue>
 </fieldset>
 
 @code {
     [Parameter]
     [EditorRequired]
     public RenderFragment? ChildContent { get; set; }
+
+    private ReaderClock? Clock { get; set; }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || !RendererInfo.IsInteractive)
+        {
+            return;
+        }
+
+        try
+        {
+            await using var format = await Browser.InvokeConstructorAsync(BrowserFunctions.DateTimeFormat);
+            Clock = ReaderClock.Of(await format.InvokeAsync<ReaderSettings>(BrowserFunctions.ResolvedOptions));
+            StateHasChanged();
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException)
+        {
+            System.Diagnostics.Activity.Current?.AddException(ex);
+        }
+    }
 }

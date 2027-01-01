@@ -1,0 +1,54 @@
+@if (Session is { } session)
+{
+    <section>
+        <h2>Control</h2>
+        <div class="@Styles.Block"><MachineReported Machine="session.Summary.Machine" /></div>
+        @if (session.Summary.OverAt is null)
+        {
+            <p class="@Styles.Lede">Stopping ends the session's process at once.</p>
+            <div class="@Styles.Row"><button type="button" class="@Styles.Dangerous" id="stop-submit" disabled="@UnderWay" @onclick="OnStop">Stop this session</button></div>
+        }
+        else
+        {
+            <textarea rows="2" placeholder="What it should do next" aria-label="What it should do next" id="resume-text" @bind="Text" @bind:event="oninput"></textarea>
+            <div class="@Styles.Row"><button type="button" class="@Styles.Primary" id="resume-submit" disabled="@(UnderWay || IsNullOrWhiteSpace(Text))" @onclick="ResumeAsync">Resume with this message</button></div>
+        }
+        @if (session.Commands.Count > 0)
+        {
+            <CommandList Commands="session.Commands" OnCancel="OnCancel" />
+        }
+    </section>
+}
+
+@code {
+    [Parameter]
+    [EditorRequired]
+    public SessionDetail? Session { get; set; }
+
+    [Parameter]
+    [EditorRequired]
+    public EventCallback<string> OnResume { get; set; }
+
+    [Parameter]
+    [EditorRequired]
+    public EventCallback OnStop { get; set; }
+
+    [Parameter]
+    [EditorRequired]
+    public EventCallback<Guid> OnCancel { get; set; }
+
+    private string? Text { get; set; }
+
+    private bool UnderWay => Session?.Commands.Any(command => command.CompletedAt is null) ?? false;
+
+    private async Task ResumeAsync()
+    {
+        if (Text is not { } text || IsNullOrWhiteSpace(text))
+        {
+            return;
+        }
+
+        Text = null;
+        await OnResume.InvokeAsync(text.Trim());
+    }
+}

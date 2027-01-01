@@ -1,0 +1,44 @@
+@inject UnsentText Unsent
+
+<textarea rows="@Rows" placeholder="@Placeholder" aria-label="@Placeholder" id="@Id" @bind:get="Value" @bind:set="TypeAsync" @bind:event="oninput"></textarea>
+
+@code {
+    [Parameter]
+    [EditorRequired]
+    public string? Id { get; set; }
+
+    [Parameter]
+    [EditorRequired]
+    public string? StorageKey { get; set; }
+
+    [Parameter]
+    [EditorRequired]
+    public string? Placeholder { get; set; }
+
+    [Parameter]
+    [EditorRequired]
+    public int Rows { get; set; }
+
+    [Parameter]
+    public string? Value { get; set; }
+
+    [Parameter]
+    public EventCallback<string?> ValueChanged { get; set; }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && StorageKey is { } key && await Unsent.FindAsync(key) is { } unsent && IsNullOrWhiteSpace(Value))
+        {
+            await ValueChanged.InvokeAsync(unsent);
+        }
+    }
+
+    private async Task TypeAsync(string? text)
+    {
+        await ValueChanged.InvokeAsync(text);
+        if (StorageKey is { } key)
+        {
+            await Unsent.KeepAsync(key, text);
+        }
+    }
+}

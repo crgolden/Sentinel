@@ -4,7 +4,24 @@
   },
   "SyncOptions": {
     "IntervalSeconds": 10,
-    "SilenceSeconds": 150
+    "SilenceSeconds": 150,
+    "CheckInSeconds": 60
+  },
+  "RunQueueOptions": {
+    "PipeName": "agent-run-queue-%USERNAME%",
+    "AnswerSeconds": 10
+  },
+  "RunResultOptions": {
+    "IntervalSeconds": 300
+  },
+  "SessionStateOptions": {
+    "IntervalSeconds": 30
+  },
+  "InvestigationOptions": {
+    "IntervalSeconds": 60
+  },
+  "SessionCommandOptions": {
+    "AnswerSeconds": 60
   },
   "GitOptions": {
     "Path": "%ProgramFiles%\\Git\\cmd\\git.exe"

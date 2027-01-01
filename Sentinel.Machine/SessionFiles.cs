@@ -1,5 +1,6 @@
 namespace Sentinel.Machine;
 
+using System.Globalization;
 using System.Text.Json;
 using Microsoft.Extensions.Options;
 
@@ -11,13 +12,15 @@ public sealed class SessionFiles(IOptions<SyncOptions> options) : ISessionFiles
 
     internal const string SyncFolder = "sync";
 
+    internal const string ReportsFolder = "reports";
+
+    internal const string ReportExtension = ".html";
+
     internal const string StateName = "state";
 
     internal const string StatusName = "status";
 
-    internal const string Extension = ".json";
-
-    private const string TemporaryExtension = ".tmp";
+    private const string VersionFormat = "O";
 
     private readonly string _folder = Environment.ExpandEnvironmentVariables(options.Value.RecordsFolder);
 
@@ -25,71 +28,60 @@ public sealed class SessionFiles(IOptions<SyncOptions> options) : ISessionFiles
 
     public IReadOnlyList<string> RestoreRequests() => Names(Path.Combine(_folder, RestoreFolder));
 
-    public void CloseRestoreRequest(string sessionId) => File.Delete(Path.Combine(_folder, RestoreFolder, $"{sessionId}{Extension}"));
+    public void CloseRestoreRequest(string sessionId) => File.Delete(Path.Combine(_folder, RestoreFolder, $"{sessionId}{JsonFiles.Extension}"));
 
-    public async Task<byte[]> ReadRecordAsync(string sessionId, CancellationToken cancellationToken)
+    public Task<byte[]> ReadRecordAsync(string sessionId, CancellationToken cancellationToken) => ReadAsync(RecordPath(sessionId), cancellationToken);
+
+    public IReadOnlyList<ReportFile> Reports()
     {
-        await using var stream = Open(RecordPath(sessionId));
+        var folder = new DirectoryInfo(Path.Combine(_folder, ReportsFolder));
+        return folder.Exists
+            ? [.. folder.EnumerateDirectories().SelectMany(session => session.EnumerateFiles($"*{ReportExtension}").Select(file => new ReportFile(session.Name, Path.GetFileNameWithoutExtension(file.Name), file.LastWriteTimeUtc.ToString(VersionFormat, CultureInfo.InvariantCulture))))]
+            : [];
+    }
+
+    public Task<byte[]> ReadReportAsync(ReportFile report, CancellationToken cancellationToken) =>
+        ReadAsync(Path.Combine(_folder, ReportsFolder, report.SessionId, $"{report.Id}{ReportExtension}"), cancellationToken);
+
+    public Task RestoreRecordAsync(string sessionId, JsonElement content, CancellationToken cancellationToken) =>
+        JsonFiles.WriteAsync(RecordPath(sessionId), content, false, cancellationToken);
+
+    public async Task<OperatorFile> ReadOperatorAsync(string sessionId, CancellationToken cancellationToken) =>
+        await JsonFiles.ReadAsync<OperatorFile>(OperatorPath(sessionId), cancellationToken) ?? OperatorFile.NothingYet;
+
+    public Task WriteOperatorAsync(string sessionId, OperatorFile content, CancellationToken cancellationToken) =>
+        JsonFiles.WriteAsync(OperatorPath(sessionId), content, true, cancellationToken);
+
+    public async Task<SyncState> ReadStateAsync(CancellationToken cancellationToken) =>
+        await JsonFiles.ReadAsync<SyncState>(SyncPath(StateName), cancellationToken) ?? SyncState.NeverSynced;
+
+    public Task WriteStateAsync(SyncState state, CancellationToken cancellationToken) =>
+        JsonFiles.WriteAsync(SyncPath(StateName), state, true, cancellationToken);
+
+    public Task WriteStatusAsync(SyncStatus status, CancellationToken cancellationToken) =>
+        JsonFiles.WriteAsync(SyncPath(StatusName), status, true, cancellationToken);
+
+    internal static bool CanHold(string sessionId) => sessionId.AsSpan().IndexOfAny(Path.GetInvalidFileNameChars()) < 0;
+
+    internal static bool IsWrittenByTheAgent(string relativePath) =>
+        relativePath.Split(Path.DirectorySeparatorChar) is not [OperatorFolder or SyncFolder, ..];
+
+    private static async Task<byte[]> ReadAsync(string path, CancellationToken cancellationToken)
+    {
+        await using var stream = JsonFiles.Open(path);
         using var content = new MemoryStream();
         await stream.CopyToAsync(content, cancellationToken);
         return content.ToArray();
     }
 
-    public Task RestoreRecordAsync(string sessionId, JsonElement content, CancellationToken cancellationToken) =>
-        WriteAsync(RecordPath(sessionId), content, false, cancellationToken);
-
-    public async Task<OperatorFile> ReadOperatorAsync(string sessionId, CancellationToken cancellationToken) =>
-        await ReadAsync<OperatorFile>(OperatorPath(sessionId), cancellationToken) ?? OperatorFile.NothingYet;
-
-    public Task WriteOperatorAsync(string sessionId, OperatorFile content, CancellationToken cancellationToken) =>
-        WriteAsync(OperatorPath(sessionId), content, true, cancellationToken);
-
-    public async Task<SyncState> ReadStateAsync(CancellationToken cancellationToken) =>
-        await ReadAsync<SyncState>(SyncPath(StateName), cancellationToken) ?? SyncState.NeverSynced;
-
-    public Task WriteStateAsync(SyncState state, CancellationToken cancellationToken) =>
-        WriteAsync(SyncPath(StateName), state, true, cancellationToken);
-
-    public Task WriteStatusAsync(SyncStatus status, CancellationToken cancellationToken) =>
-        WriteAsync(SyncPath(StatusName), status, true, cancellationToken);
-
-    internal static bool CanHold(string sessionId) => sessionId.AsSpan().IndexOfAny(Path.GetInvalidFileNameChars()) < 0;
-
     private static IReadOnlyList<string> Names(string folder) =>
         Directory.Exists(folder)
-            ? [.. Directory.EnumerateFiles(folder, $"*{Extension}").Select(path => Path.GetFileNameWithoutExtension(path)).Order(StringComparer.Ordinal)]
+            ? [.. Directory.EnumerateFiles(folder, $"*{JsonFiles.Extension}").Select(path => Path.GetFileNameWithoutExtension(path)).Order(StringComparer.Ordinal)]
             : [];
 
-    private static FileStream Open(string path) =>
-        new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+    private string RecordPath(string sessionId) => Path.Combine(_folder, $"{sessionId}{JsonFiles.Extension}");
 
-    private static async Task<T?> ReadAsync<T>(string path, CancellationToken cancellationToken)
-        where T : class
-    {
-        if (!File.Exists(path))
-        {
-            return null;
-        }
+    private string OperatorPath(string sessionId) => Path.Combine(_folder, OperatorFolder, $"{sessionId}{JsonFiles.Extension}");
 
-        await using var stream = Open(path);
-        return await JsonSerializer.DeserializeAsync<T>(stream, JsonSerializerOptions.Web, cancellationToken);
-    }
-
-    private static async Task WriteAsync<T>(string path, T content, bool overwrite, CancellationToken cancellationToken)
-    {
-        Directory.CreateDirectory(Path.GetDirectoryName(path) ?? throw new ArgumentException($"'{path}' names no folder.", nameof(path)));
-        var temporary = $"{path}{TemporaryExtension}";
-        await using (var stream = File.Create(temporary))
-        {
-            await JsonSerializer.SerializeAsync(stream, content, JsonSerializerOptions.Web, cancellationToken);
-        }
-
-        File.Move(temporary, path, overwrite);
-    }
-
-    private string RecordPath(string sessionId) => Path.Combine(_folder, $"{sessionId}{Extension}");
-
-    private string OperatorPath(string sessionId) => Path.Combine(_folder, OperatorFolder, $"{sessionId}{Extension}");
-
-    private string SyncPath(string name) => Path.Combine(_folder, SyncFolder, $"{name}{Extension}");
+    private string SyncPath(string name) => Path.Combine(_folder, SyncFolder, $"{name}{JsonFiles.Extension}");
 }

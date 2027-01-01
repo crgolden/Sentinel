@@ -111,6 +111,79 @@ public sealed class SessionApiTests
     }
 
     [Fact]
+    public async Task MoveHere_PutsToTheSessionsMachineAddress()
+    {
+        // Arrange
+        var handler = StubHttpMessageHandler.Responding(HttpStatusCode.NoContent, Generated.NewText());
+
+        // Act
+        await Api(handler).MoveHereAsync(_sessionId, TestContext.Current.CancellationToken);
+
+        // Assert
+        var request = Assert.Single(handler.Requests);
+        Assert.Equal(HttpMethod.Put, request.Method);
+        Assert.Equal(new Uri(_address, $"{SessionApiConstants.SessionPathStart}{_sessionId}{SessionApiConstants.MachinePath}"), request.RequestUri);
+    }
+
+    [Fact]
+    public async Task CheckIn_NotDelivered_Throws()
+    {
+        // Arrange
+        var handler = StubHttpMessageHandler.Responding(HttpStatusCode.ServiceUnavailable, Generated.NewText());
+
+        // Act
+        var checkIn = () => Api(handler).CheckInAsync(new MachineReport(null), TestContext.Current.CancellationToken);
+
+        // Assert
+        await Assert.ThrowsAsync<HttpRequestException>(checkIn);
+        Assert.Equal(new Uri(_address, SessionApiConstants.StatusPath), Assert.Single(handler.Requests).RequestUri);
+    }
+
+    [Fact]
+    public async Task SendReport_Accepted_RecordsTheVersionSent()
+    {
+        // Arrange
+        var report = Report();
+        var handler = StubHttpMessageHandler.Responding(HttpStatusCode.NoContent, Generated.NewText());
+
+        // Act
+        var sent = await Api(handler).SendReportAsync(report, Content(), TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Equal(new SentReport(report.Version, null), sent);
+        Assert.Equal(HttpMethod.Put, Assert.Single(handler.Requests).Method);
+    }
+
+    [Fact]
+    public async Task SendReport_ReportNotStoredYet_RecordsNothing()
+    {
+        // Arrange
+        var handler = StubHttpMessageHandler.Responding(HttpStatusCode.NotFound, Generated.NewText());
+
+        // Act
+        var sent = await Api(handler).SendReportAsync(Report(), Content(), TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Null(sent);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.BadRequest)]
+    [InlineData(HttpStatusCode.RequestEntityTooLarge)]
+    public async Task SendReport_Refused_KeepsTheReason(HttpStatusCode statusCode)
+    {
+        // Arrange
+        var reason = Generated.NewMessageText();
+        var handler = StubHttpMessageHandler.Responding(statusCode, reason);
+
+        // Act
+        var sent = await Api(handler).SendReportAsync(Report(), Content(), TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Contains(reason, sent?.Refusal, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Activity_Events_YieldsEachType()
     {
         // Arrange
@@ -127,6 +200,8 @@ public sealed class SessionApiTests
     }
 
     private static byte[] Content() => Encoding.UTF8.GetBytes(Generated.NewText());
+
+    private ReportFile Report() => new(_sessionId, Generated.NewLettersOnlyToken(), Generated.NewText());
 
     private SessionApi Api(StubHttpMessageHandler handler)
     {

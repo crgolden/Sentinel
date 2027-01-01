@@ -1,0 +1,42 @@
+<details class="@Styles.Fold" id="@Id">
+    <summary>@Title (@Count)</summary>
+    <div class="@Styles.Section">
+        @if (Explanation is { } explanation)
+        {
+            <p class="@Styles.Lede">@explanation</p>
+        }
+        @if (Count == 0)
+        {
+            <p class="@Styles.EmptyState">@Empty</p>
+        }
+        else
+        {
+            @ChildContent
+        }
+    </div>
+</details>
+
+@code {
+    [Parameter]
+    [EditorRequired]
+    public required string Id { get; set; }
+
+    [Parameter]
+    [EditorRequired]
+    public required string Title { get; set; }
+
+    [Parameter]
+    [EditorRequired]
+    public int Count { get; set; }
+
+    [Parameter]
+    [EditorRequired]
+    public required string Empty { get; set; }
+
+    [Parameter]
+    public string? Explanation { get; set; }
+
+    [Parameter]
+    [EditorRequired]
+    public RenderFragment? ChildContent { get; set; }
+}

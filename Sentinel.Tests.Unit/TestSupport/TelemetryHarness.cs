@@ -12,7 +12,7 @@ internal sealed class TelemetryHarness : IDisposable
     {
         _services = new ServiceCollection().AddMetrics().BuildServiceProvider();
         MeterFactory = _services.GetRequiredService<IMeterFactory>();
-        Descriptions = new TelemetryOptions(Generated.NewDescription(), Generated.NewDescription(), Generated.NewDescription(), Generated.NewDescription());
+        Descriptions = new TelemetryOptions(Generated.NewDescription(), Generated.NewDescription(), Generated.NewDescription(), Generated.NewDescription(), Generated.NewDescription());
         Telemetry = new Telemetry(MeterFactory, Options.Create(Descriptions));
     }
 

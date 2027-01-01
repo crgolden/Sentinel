@@ -1,0 +1,28 @@
+<article class="@(Handoff.TakenAt is null ? Styles.CardWaiting : Styles.CardSettled)" id="@DisplayMapper.ElementId(ElementIds.HandoffCard, Index)">
+    <div class="@Styles.CardHead">
+        <p class="@Styles.CardTitle">@Handoff.Summary</p>
+        <span class="@Styles.Badge @DisplayMapper.BadgeClass(Handoff)">@DisplayMapper.Label(Handoff)</span>
+    </div>
+    <div class="@Styles.Meta">
+        <span>From <a href="@PageRoutes.Session(Handoff.SessionId)" class="@Styles.Mono" id="@DisplayMapper.ElementId(ElementIds.HandoffFrom, Index)">@Handoff.SessionId</a></span>
+        <span>To <a href="@PageRoutes.Session(Handoff.ToSessionId)" class="@Styles.Mono" id="@DisplayMapper.ElementId(ElementIds.HandoffTo, Index)">@Handoff.ToSessionId</a></span>
+        <span>Handed over <Moment At="Handoff.HandedAt" /></span>
+    </div>
+    <p class="@Styles.Text">@Handoff.Detail</p>
+    @if (Handoff.Outcome is { } outcome)
+    {
+        <div class="@Styles.Block">
+            <span class="@Styles.Label">Outcome, <Moment At="Handoff.TakenAt" /></span>
+            <p class="@Styles.Text">@outcome</p>
+        </div>
+    }
+</article>
+
+@code {
+    [Parameter]
+    [EditorRequired]
+    public required SessionHandoff Handoff { get; set; }
+
+    [Parameter]
+    public int Index { get; set; }
+}

@@ -98,7 +98,7 @@ public sealed class SessionApiTests(SentinelWebApplicationFactory factory)
         var before = await ChangesAsync(client, IntegrationConstants.BeforeAnyChange);
         var answer = Generated.NewMessageText();
 
-        var saved = await Operator.AnswerAsync(Generated.NewUserId(), _sessionId, question.Id, answer, TestContext.Current.CancellationToken);
+        var saved = await Operator.AnswerAsync(Generated.NewUserId(), SessionUploads.Shown(_sessionId, question), answer, TestContext.Current.CancellationToken);
 
         Assert.True(saved);
         var after = await ChangesAsync(client, before.Revision);
@@ -115,7 +115,7 @@ public sealed class SessionApiTests(SentinelWebApplicationFactory factory)
         await UploadAsync(client, SessionUploads.Empty() with { Questions = [question] });
         var before = await ChangesAsync(client, IntegrationConstants.BeforeAnyChange);
         var answer = Generated.NewMessageText();
-        await Operator.AnswerAsync(Generated.NewUserId(), _sessionId, question.Id, answer, TestContext.Current.CancellationToken);
+        await Operator.AnswerAsync(Generated.NewUserId(), SessionUploads.Shown(_sessionId, question), answer, TestContext.Current.CancellationToken);
 
         var signature = Assert.Single((await ChangesAsync(client, before.Revision)).Answered).Signature;
 
@@ -123,6 +123,38 @@ public sealed class SessionApiTests(SentinelWebApplicationFactory factory)
         Assert.True(factory.SigningKey.VerifyData(Encoding.UTF8.GetBytes(signature.Signed), Convert.FromBase64String(signature.Value), HashAlgorithmName.SHA256, RSASignaturePadding.Pss));
         var words = JsonSerializer.Deserialize<OperatorWords>(signature.Signed, SessionUploads.Json);
         Assert.Equal((answer, question.Question), (words?.Text, words?.About?.Question));
+    }
+
+    [Fact]
+    public async Task Answer_WrittenStraightIntoTheDatabase_ReachesTheMachineUnsigned()
+    {
+        using var client = Machine(factory.FirstMachine);
+        var question = SessionUploads.Question();
+        await UploadAsync(client, SessionUploads.Empty() with { Questions = [question] });
+        var before = await ChangesAsync(client, IntegrationConstants.BeforeAnyChange);
+        await using var command = factory.Services.GetRequiredService<NpgsqlDataSource>().CreateCommand(IntegrationConstants.AnswerWithoutSentinel);
+        command.Parameters.AddWithValue(_sessionId);
+        command.Parameters.AddWithValue(Generated.NewMessageText());
+        command.Parameters.AddWithValue(Generated.NewUserId());
+        await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+
+        var answered = Assert.Single((await ChangesAsync(client, before.Revision)).Answered);
+
+        Assert.NotNull(answered.Answer);
+        Assert.Null(answered.Signature);
+    }
+
+    [Fact]
+    public async Task Answer_QuestionChangedSinceItWasShown_ChangesNothing()
+    {
+        using var client = Machine(factory.FirstMachine);
+        var question = SessionUploads.Question();
+        await UploadAsync(client, SessionUploads.Empty() with { Questions = [question with { Question = Generated.NewMessageText() }] });
+
+        var saved = await Operator.AnswerAsync(Generated.NewUserId(), SessionUploads.Shown(_sessionId, question), Generated.NewMessageText(), TestContext.Current.CancellationToken);
+
+        Assert.False(saved);
+        Assert.Null(Assert.Single((await ReadAsync()).Questions).Answer);
     }
 
     [Fact]
@@ -134,7 +166,7 @@ public sealed class SessionApiTests(SentinelWebApplicationFactory factory)
         var upload = SessionUploads.Empty() with { Questions = [question] };
         await UploadAsync(client, upload);
         await UploadAsync(other, upload);
-        await Operator.AnswerAsync(Generated.NewUserId(), _sessionId, question.Id, Generated.NewMessageText(), TestContext.Current.CancellationToken);
+        await Operator.AnswerAsync(Generated.NewUserId(), SessionUploads.Shown(_sessionId, question), Generated.NewMessageText(), TestContext.Current.CancellationToken);
         var meanwhile = await ChangesAsync(client, IntegrationConstants.BeforeAnyChange);
 
         await UploadAsync(client, upload);
@@ -152,7 +184,7 @@ public sealed class SessionApiTests(SentinelWebApplicationFactory factory)
         await using var events = SseParser.Create(stream).EnumerateAsync(TestContext.Current.CancellationToken).GetAsyncEnumerator(TestContext.Current.CancellationToken);
         await events.MoveNextAsync();
 
-        await Operator.AnswerAsync(Generated.NewUserId(), _sessionId, question.Id, Generated.NewMessageText(), TestContext.Current.CancellationToken);
+        await Operator.AnswerAsync(Generated.NewUserId(), SessionUploads.Shown(_sessionId, question), Generated.NewMessageText(), TestContext.Current.CancellationToken);
 
         Assert.True(await events.MoveNextAsync());
         Assert.Equal(SessionActivity.Changed, events.Current.EventType);
@@ -167,6 +199,37 @@ public sealed class SessionApiTests(SentinelWebApplicationFactory factory)
 
         Assert.Contains(_sessionId, await SessionIdsAsync(client));
         Assert.DoesNotContain(_sessionId, await SessionIdsAsync(other));
+    }
+
+    [Fact]
+    public async Task Read_SessionOfAnotherMachine_FindsNothingUntilItMoves()
+    {
+        using var client = Machine(factory.FirstMachine);
+        using var other = Machine(factory.SecondMachine);
+        await UploadAsync(client, SessionUploads.Empty());
+        var before = await other.GetAsync(Address, TestContext.Current.CancellationToken);
+
+        await other.PutAsync($"{Address}{SessionEndpoints.MachineSegment}", null, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.NotFound, before.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await other.GetAsync(Address, TestContext.Current.CancellationToken)).StatusCode);
+        Assert.Equal(factory.SecondMachine, (await ReadAsync()).Summary.MachineId);
+    }
+
+    [Fact]
+    public async Task CheckIn_WithProblems_ShowsThemWithTheSession()
+    {
+        using var client = Machine(factory.FirstMachine);
+        await UploadAsync(client, SessionUploads.Empty());
+        var uploaded = (await ReadAsync()).Summary.Machine;
+        var report = new MachineReport(Generated.NewMessageText());
+
+        var response = await client.PutAsJsonAsync(MachineStatusEndpoints.Route, report, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        var machine = (await ReadAsync()).Summary.Machine;
+        Assert.Equal(report.Problems, machine.Problems);
+        Assert.True(machine.LastSeenAt > uploaded.LastSeenAt);
     }
 
     [Fact]
@@ -197,6 +260,98 @@ public sealed class SessionApiTests(SentinelWebApplicationFactory factory)
     }
 
     [Fact]
+    public async Task MarkCommitted_ByTheOperator_ReachesTheMachine()
+    {
+        using var client = Machine(factory.FirstMachine);
+        var commit = SessionUploads.CommitMessage();
+        await UploadAsync(client, SessionUploads.Empty() with { CommitMessages = [commit] });
+        var before = await ChangesAsync(client, IntegrationConstants.BeforeAnyChange);
+
+        var saved = await Operator.MarkCommittedAsync(Generated.NewUserId(), _sessionId, commit.Id, commit.Message, TestContext.Current.CancellationToken);
+
+        Assert.True(saved);
+        var changes = await ChangesAsync(client, before.Revision);
+        Assert.Equal(commit.Id, Assert.Single(changes.Marked).Id);
+        Assert.Empty(changes.Committed);
+    }
+
+    [Fact]
+    public async Task MarkCommitted_ThenLanded_KeepsBothFacts()
+    {
+        using var client = Machine(factory.FirstMachine);
+        var commit = SessionUploads.CommitMessage();
+        var upload = SessionUploads.Empty() with { CommitMessages = [commit] };
+        await UploadAsync(client, upload);
+        await Operator.MarkCommittedAsync(Generated.NewUserId(), _sessionId, commit.Id, commit.Message, TestContext.Current.CancellationToken);
+
+        await LandAsync(client, commit.Id);
+        await UploadAsync(client, upload);
+
+        var stored = Assert.Single((await ReadAsync()).CommitMessages);
+        Assert.NotNull(stored.MarkedAt);
+        Assert.NotNull(stored.LandedAt);
+    }
+
+    [Fact]
+    public async Task TakeBackMark_ReachesTheMachineAsARowWithNoTime()
+    {
+        using var client = Machine(factory.FirstMachine);
+        var commit = SessionUploads.CommitMessage();
+        await UploadAsync(client, SessionUploads.Empty() with { CommitMessages = [commit] });
+        await Operator.MarkCommittedAsync(Generated.NewUserId(), _sessionId, commit.Id, commit.Message, TestContext.Current.CancellationToken);
+        var before = await ChangesAsync(client, IntegrationConstants.BeforeAnyChange);
+
+        var saved = await Operator.TakeBackMarkAsync(_sessionId, commit.Id, commit.Message, TestContext.Current.CancellationToken);
+
+        Assert.True(saved);
+        Assert.Null(Assert.Single((await ChangesAsync(client, before.Revision)).Marked).MarkedAt);
+        Assert.Null(Assert.Single((await ReadAsync()).CommitMessages).MarkedAt);
+    }
+
+    [Fact]
+    public async Task MarkCommitted_MessageWrittenAgainLater_IsMarkedNoMore()
+    {
+        using var client = Machine(factory.FirstMachine);
+        var commit = SessionUploads.CommitMessage();
+        await UploadAsync(client, SessionUploads.Empty() with { CommitMessages = [commit] });
+        await Operator.MarkCommittedAsync(Generated.NewUserId(), _sessionId, commit.Id, commit.Message, TestContext.Current.CancellationToken);
+
+        await UploadAsync(client, SessionUploads.Empty() with { CommitMessages = [commit with { WrittenAt = commit.WrittenAt + Generated.NewHeartbeatInterval() }] });
+
+        Assert.Null(Assert.Single((await ReadAsync()).CommitMessages).MarkedAt);
+    }
+
+    [Fact]
+    public async Task MarkCommitted_MessageReplacedSince_ChangesNothing()
+    {
+        using var client = Machine(factory.FirstMachine);
+        var commit = SessionUploads.CommitMessage();
+        await UploadAsync(client, SessionUploads.Empty() with { CommitMessages = [commit with { Message = Generated.NewMessageText() }] });
+
+        var saved = await Operator.MarkCommittedAsync(Generated.NewUserId(), _sessionId, commit.Id, commit.Message, TestContext.Current.CancellationToken);
+
+        Assert.False(saved);
+        Assert.Null(Assert.Single((await ReadAsync()).CommitMessages).MarkedAt);
+    }
+
+    [Fact]
+    public async Task MarkRead_OnlyAfterAReply_IsKept()
+    {
+        using var client = Machine(factory.FirstMachine);
+        await UploadAsync(client, SessionUploads.Empty());
+        await Operator.AskAsync(Generated.NewUserId(), _sessionId, Generated.NewMessageText(), TestContext.Current.CancellationToken);
+        var ask = Assert.Single((await ReadAsync()).Asks);
+        await Operator.MarkReadAsync(_sessionId, ask.Id, TestContext.Current.CancellationToken);
+        var unanswered = Assert.Single((await ReadAsync()).Asks);
+        await UploadAsync(client, SessionUploads.Empty() with { Replies = [new AskReply(ask.Id, Generated.NewMessageText(), Generated.NewUtcTimestamp())] });
+
+        await Operator.MarkReadAsync(_sessionId, ask.Id, TestContext.Current.CancellationToken);
+
+        Assert.Null(unanswered.ReadAt);
+        Assert.NotNull(Assert.Single((await ReadAsync()).Asks).ReadAt);
+    }
+
+    [Fact]
     public async Task Upload_TextTheDatabaseCannotStore_IsRefused()
     {
         using var client = Machine(factory.FirstMachine);
@@ -215,9 +370,9 @@ public sealed class SessionApiTests(SentinelWebApplicationFactory factory)
         var upload = SessionUploads.Empty() with { Questions = [question] };
         await UploadAsync(client, upload);
         var answer = Generated.NewMessageText();
-        await Operator.AnswerAsync(Generated.NewUserId(), _sessionId, question.Id, answer, TestContext.Current.CancellationToken);
+        await Operator.AnswerAsync(Generated.NewUserId(), SessionUploads.Shown(_sessionId, question), answer, TestContext.Current.CancellationToken);
 
-        var savedAgain = await Operator.AnswerAsync(Generated.NewUserId(), _sessionId, question.Id, Generated.NewMessageText(), TestContext.Current.CancellationToken);
+        var savedAgain = await Operator.AnswerAsync(Generated.NewUserId(), SessionUploads.Shown(_sessionId, question), Generated.NewMessageText(), TestContext.Current.CancellationToken);
         await UploadAsync(client, upload with { Questions = [question with { WithdrawnAt = Generated.NewUtcTimestamp(), WithdrawnReason = Generated.NewMessageText() }] });
 
         Assert.False(savedAgain);
@@ -241,6 +396,32 @@ public sealed class SessionApiTests(SentinelWebApplicationFactory factory)
 
         Assert.Equal(text, ask.Question);
         Assert.Equal(reply.Reply, Assert.Single((await ReadAsync()).Asks).Reply);
+    }
+
+    [Fact]
+    public async Task ChatAsk_Uploaded_IsShownAsAskedInChatAndNeverSentBack()
+    {
+        using var client = Machine(factory.FirstMachine);
+        var before = await ChangesAsync(client, IntegrationConstants.BeforeAnyChange);
+        var ask = new ChatAsk(Generated.NewUserId(), Generated.NewMessageText(), Generated.NewUtcTimestamp(), Generated.NewMessageText(), Generated.NewUtcTimestamp());
+        var upload = SessionUploads.Empty() with { ChatAsks = [ask] };
+
+        await UploadAsync(client, upload);
+        await UploadAsync(client, upload);
+
+        var shown = Assert.Single((await ReadAsync()).Asks);
+        Assert.Equal((ask.Id, ask.Reply, AskSource.Chat), (shown.Id, shown.Reply, shown.Source));
+        Assert.Empty((await ChangesAsync(client, before.Revision)).Asked);
+    }
+
+    [Fact]
+    public async Task Upload_GoalWithItsTime_KeepsWhenItWasAsked()
+    {
+        using var client = Machine(factory.FirstMachine);
+
+        await UploadAsync(client, SessionUploads.Empty() with { GoalAskedAt = Generated.NewUtcTimestamp() });
+
+        Assert.NotNull((await ReadAsync()).Summary.GoalAskedAt);
     }
 
     [Fact]
