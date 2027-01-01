@@ -125,16 +125,20 @@ export function connect({ window, blazor, ask, wait, reload }) {
     history.replaceState(history.state, null, address);
   };
 
-  const showKept = () => {
+  const takeOver = () => {
     for (const box of document.querySelectorAll(KEPT_BOXES)) {
-      box.value = sessionStorage.getItem(box.dataset.unsentKey) ?? box.value;
+      if (box.value === box.defaultValue) {
+        box.value = sessionStorage.getItem(box.dataset.unsentKey) ?? box.value;
+      } else {
+        keep({ target: box });
+      }
     }
   };
 
   const reloads = Number(sessionStorage.getItem(RELOADS_KEY));
 
   forgetSent();
-  showKept();
+  takeOver();
   window.addEventListener(INPUT_EVENT, keep, true);
   window.addEventListener('click', hold, true);
   window.addEventListener(SUBMIT_EVENT, hold, true);

@@ -26,7 +26,7 @@ const unreachable = async () => {
   throw new TypeError(randomUUID());
 };
 
-function open({ ask = reached, query = {}, stored = {}, key = randomUUID() } = {}) {
+function open({ ask = reached, query = {}, stored = {}, key = randomUUID(), early } = {}) {
   const address = new URL(`https://${randomUUID()}.test/`);
   address.search = new URLSearchParams(query);
   const { window } = new JSDOM(
@@ -37,6 +37,7 @@ function open({ ask = reached, query = {}, stored = {}, key = randomUUID() } = {
   const page = { window, pauses: [], resume: [], reloads: [], started: [] };
   Object.entries(stored).forEach(([name, value]) => sessionStorage.setItem(name, value));
   page.box = document.querySelector('textarea');
+  page.box.value = early ?? page.box.value;
   page.otherBox = document.querySelector('input');
   page.button = document.querySelector('button');
   page.link = document.querySelector('a');
@@ -139,6 +140,16 @@ test('kept text is back in its box after a reload', () => {
   const page = open({ key, stored: { [key]: text } });
 
   assert.equal(page.box.value, text);
+});
+
+test('text typed before the script has loaded is kept, over what was kept before', () => {
+  const key = randomUUID();
+  const early = randomUUID();
+
+  const page = open({ key, early, stored: { [key]: randomUUID() } });
+
+  assert.equal(page.box.value, early);
+  assert.equal(page.kept(), early);
 });
 
 test('text that was sent is forgotten and leaves the address', () => {
